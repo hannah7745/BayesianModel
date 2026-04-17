@@ -1,1 +1,1 @@
-Bayesian inference model for bachelor thesis
+Bayesian inference model for my bachelor thesis
