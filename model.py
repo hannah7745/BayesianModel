@@ -1,0 +1,140 @@
+import numpy as np
+from pgmpy.models import DiscreteBayesianNetwork
+from pgmpy.factors.discrete import TabularCPD
+from pgmpy.inference import BeliefPropagation
+
+class Dirichlet():
+    def __init__(self, init_values):
+        self.values = init_values
+
+    def infer(self, observations):
+        self.values += observations  #this is the very basic update function to get the posterior
+
+    def get_mean_cpd(self):
+        return self.values / self.values.sum(axis=0)
+
+#                  s =   0  0    1  1  
+#                  a =   0  1    0  1  
+gen_process = np.array([[1, 0], [0, 1]])   #only necessary for binary s
+
+def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=False,
+             trials=300, training=100,
+             phi_value=.5,                                       
+             theta_value=.5,                                     
+             eta_table=np.array([[1, 99], [99, 1]], dtype=float) 
+             ):                                                  
+
+    #Dependencies
+    model = DiscreteBayesianNetwork([
+        ('s', 'a'),
+        ('s', 'o'),
+        ('a', 'o'),
+        ('o', 'r')
+    ])
+    #Define priors and CPDs
+    cpd_s = TabularCPD('s', 2, [[1], [0.]])  #defines p(s) - this is unnecessary for s=0
+    theta = Dirichlet(np.full((2, 2), theta_value, dtype=float))  #np.ones((2, 2)) / 2
+    cpd_a = TabularCPD('a', 2, evidence=['s'], evidence_card=[2],
+                       values=theta.get_mean_cpd())  # defines p(a | s)
+    phi = Dirichlet(np.full((2, 2, 2), phi_value, dtype=float))  
+    cpd_o = TabularCPD('o', 2, evidence=['a', 's'], evidence_card=[2, 2],
+                        values=phi.get_mean_cpd().reshape(2, -1))  # defines p(o | a, s)
+    eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float)) #this will be adjusted in devaluation
+    cpd_r = TabularCPD('r', 2, evidence=['o'], evidence_card=[2],
+                        values=eta.get_mean_cpd())  #defines p(r | o)
+    
+    model.add_cpds(cpd_s, cpd_a, cpd_o, cpd_r)
+
+    data = []
+
+    for i in range(trials):
+
+        #Inference
+        inference = BeliefPropagation(model)
+        s = 0  #if binary states: s = np.random.choice([0, 1], p=[.5, .5])
+        o_goal = 1 #fixed
+        r_goal = 1 #fixed
+        prior = inference.query(['a'], evidence={'s': s}).values
+        if degradation: 
+            posterior = inference.query(['a'], evidence={'s': s, 'o': o_goal}).values
+        if devaluation:
+            posterior = inference.query(['a'], evidence={'s': s, 'r': r_goal}).values
+        a = np.random.choice([0, 1], p=posterior)
+        o = a 
+
+        #---degradation
+        if degradation and i > training:
+            p1 = .80 #p_o_given_a1_deg
+            p0 = .70 #p_o_given_a0_deg
+        else:
+            p1 = .80 #p_o_given_a1
+            p0 = 0 #p_o_given_a0
+
+        if degradation:
+            if a == 1:
+                o = int(np.random.rand() < p1)
+            else:
+                o = int(np.random.rand() < p0)
+
+        #---reversal
+        if reversal and i > training: 
+            if a == 1:
+                o = 0
+            else: 
+                o = 1    
+       
+        #---in devaluation, we change p(r|o) after learning, so that o=1 is not rewarding anymore
+        if devaluation and i > training - 1: 
+            eta.values = eta_table
+
+
+        #-----measure the performance of the model
+        posterior_a0 = posterior[0]
+        posterior_a1 = posterior[1]
+
+        p_a1 = inference.query(['a'], evidence={'s': s}).values[1] #prior[1]
+        p_o1_given_a = inference.query(['o'], evidence={'a': 1, 's': s}).values[o_goal]
+        p_o_given_s = inference.query(['o'], evidence={'s': s}).values[o_goal]
+
+        #Relevant for devaluation
+        p_r_given_a = inference.query(['r'], evidence={'a': 1, 's': s}).values[r_goal]
+        p_r_given_s = inference.query(['r'], evidence={'s': s}).values[r_goal]
+        
+
+        #Learn
+        if vf:
+            obs_theta = np.zeros((2, 2))
+            obs_theta[a, s] = 1
+            theta.infer(obs_theta)
+        if vb:
+            obs_phi = np.zeros((2, 2, 2))
+            obs_phi[o, a, s] = 1
+            phi.infer(obs_phi)
+
+        #Update model
+        cpd_a = TabularCPD('a', 2, evidence=['s'], evidence_card=[2],
+                           values=theta.get_mean_cpd())
+        cpd_o = TabularCPD('o', 2, evidence=['a', 's'], evidence_card=[2, 2],
+                            values=phi.get_mean_cpd().reshape(2, -1))
+        cpd_r = TabularCPD('r', 2, evidence=['o'], evidence_card=[2],
+                            values=eta.get_mean_cpd())
+        model.add_cpds(cpd_a, cpd_o, cpd_r)
+
+        #Save data
+        data.append({'i': i, 
+                     's': s,
+                     'a': a,
+                     'o': o, 
+                     'training': training,
+                     'o_goal': o_goal,
+                     'r_goal': r_goal,
+                     'posterior_a0': posterior_a0,
+                     'posterior_a1': posterior_a1, 
+                     'p_a1': p_a1,
+                     'p_o1_given_a': p_o1_given_a,
+                     'p_o_given_s': p_o_given_s,
+                     'p_r_given_a': p_r_given_a,
+                     'p_r_given_s': p_r_given_s
+                     })
+
+    return data

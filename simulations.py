@@ -1,0 +1,118 @@
+# %%
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from model import simulate
+
+
+# %%
+#This is the dataframe to store different conditions
+paradim = 'Degradation'
+
+deg_val, dev_val, rev_val = False, False, False
+eta_val = np.array([[99, 1], [1, 99]], dtype=float) 
+if paradim == 'Degradation': 
+    deg_val = True
+if paradim == 'Devaluation': 
+    dev_val = True
+    eta_val = np.array([[1, 1], [1, 1]], dtype=float)
+if paradim == 'Reversal': 
+    rev_val = True
+
+data = pd.DataFrame()
+for pp in range(10):
+    data_i = simulate(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
+                      eta_table=eta_val)
+    data_i = pd.DataFrame(data_i)
+    data_i['pp'] = pp
+    data_i['type'] = 'combined'
+    data = pd.concat((data, data_i))
+
+    data_i = simulate(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
+                      eta_table=eta_val)
+    data_i = pd.DataFrame(data_i)
+    data_i['pp'] = pp
+    data_i['type'] = 'value-based'
+    data = pd.concat((data, data_i))
+
+
+# %%
+fig, (ax1, ax2, ax3) = plt.subplots(3, 1, sharex=True, figsize=(10, 8))
+fig.suptitle(paradim, fontsize=16, fontweight='bold')
+
+#Posterior curves
+#change y to posterior_a0 to see other action!
+sns.lineplot(x='i', y='posterior_a1', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax1)
+ax1.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
+ax1.set_xlabel('Trial')
+ax1.set_ylabel('Posterior Probability')
+ax1.legend()
+
+#Action Selection
+sns.lineplot(x='i', y='a', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax2)
+ax2.set_xlabel('Trial')
+ax2.set_ylabel('Action Selection')
+ax2.legend()
+
+#Outcome proportion
+sns.lineplot(x='i', y='o', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax3)
+#ax3.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
+ax3.axhline(y=1, color='green', linestyle='-', label='o_goal')
+ax3.set_xlabel('Trial')
+ax3.set_ylabel('Proportion of outcome')
+ax3.legend()
+
+plt.tight_layout()
+plt.show()
+
+
+
+# %%
+phi = 0.5
+theta = 0.5
+degradation_val = False
+devaluation_val = True
+reversal_val = False
+vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
+
+data_training = pd.DataFrame()
+
+if degradation_val: paradigm = 'degradation'
+if devaluation_val: paradigm = 'devaluation'
+if reversal_val: paradigm = 'reversal'
+if vf_system: system = 'combined'
+else: system = 'value-based'
+
+for training in [5, 10, 30, 50]: 
+    for pp in range(10):
+            data_i = simulate(degradation=degradation_val, devaluation=devaluation_val, 
+                              vf=vf_system, reversal=reversal_val,
+                              training=training, trials=training+200, 
+                              eta_table=np.array([[1, 1], [1, 1]], dtype=float), 
+                              phi_value=phi, theta_value=theta
+                              )
+            data_i = pd.DataFrame(data_i)
+            data_i['pp'] = pp
+            data_i['type'] = 'value-based'
+            data_i['training'] = training
+            data_training = pd.concat((data_training, data_i))
+
+#Filter for post-training data
+data_training_post = data_training[data_training['i'] > data_training['training']].copy()
+#start at 0
+data_training_post['relative_time'] = data_training_post['i'] - data_training_post['training']
+
+fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
+fig.suptitle(f'{paradigm.capitalize()}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
+
+sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
+ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
+ax1.set_xlabel('Trials After Training')
+ax1.set_ylabel('Posterior Probability of action 1')
+ax1.legend(title='Training Duration')
+ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta), transform=ax1.transAxes, verticalalignment='top')
+
+plt.tight_layout()
+plt.show()
