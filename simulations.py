@@ -5,11 +5,11 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from model import simulate
+from model_fast import simulate_fast
 
 
 # %%
-#This is the dataframe to store different conditions
-paradim = 'Degradation'
+paradim = 'Devaluation'
 
 deg_val, dev_val, rev_val = False, False, False
 eta_val = np.array([[99, 1], [1, 99]], dtype=float) 
@@ -23,14 +23,14 @@ if paradim == 'Reversal':
 
 data = pd.DataFrame()
 for pp in range(10):
-    data_i = simulate(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
-                      eta_table=eta_val)
+    data_i = simulate_fast(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
+                           eta_table=eta_val)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
     data = pd.concat((data, data_i))
 
-    data_i = simulate(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
+    data_i = simulate_fast(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
                       eta_table=eta_val)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
@@ -72,10 +72,11 @@ plt.show()
 # %%
 phi = 0.5
 theta = 0.5
+n = 100
 degradation_val = False
 devaluation_val = True
 reversal_val = False
-vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
+vf_system = False #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 
 data_training = pd.DataFrame()
 
@@ -85,9 +86,9 @@ if reversal_val: paradigm = 'reversal'
 if vf_system: system = 'combined'
 else: system = 'value-based'
 
-for training in [5, 10, 30, 50]: 
-    for pp in range(10):
-            data_i = simulate(degradation=degradation_val, devaluation=devaluation_val, 
+for training in [5, 10, 30, 50, 70]: 
+    for pp in range(n):
+            data_i = simulate_fast(degradation=degradation_val, devaluation=devaluation_val, 
                               vf=vf_system, reversal=reversal_val,
                               training=training, trials=training+200, 
                               eta_table=np.array([[1, 1], [1, 1]], dtype=float), 
@@ -112,7 +113,35 @@ ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
 ax1.set_xlabel('Trials After Training')
 ax1.set_ylabel('Posterior Probability of action 1')
 ax1.legend(title='Training Duration')
-ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta), transform=ax1.transAxes, verticalalignment='top')
+ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n), transform=ax1.transAxes, verticalalignment='top')
 
 plt.tight_layout()
 plt.show()
+    
+# %%
+#keep in mind to add phi.get_mean_cpd() to return in model!
+#Here, I tried to investigate whether theta has a real effect
+#or if it's merely noise and due to the stochasticity in degradation
+import scipy.stats as stats
+
+n = 50
+theta_05_vals = []
+theta_10_vals = []
+
+for _ in range(n):
+    data1, phi1 = simulate_fast(degradation=True, vf=False, vb=True,
+                           phi_value=0.5, theta_value=0.5,
+                           training=50, trials=250)
+    data2, phi2 = simulate_fast(degradation=True, vf=False, vb=True,
+                           phi_value=0.5, theta_value=10,
+                           training=50, trials=250)
+    
+    theta_05_vals.append(phi1[1, 1, 0])
+    theta_10_vals.append(phi2[1, 1, 0])
+
+print(f"theta=0.5: mean={np.mean(theta_05_vals):.4f}, std={np.std(theta_05_vals):.4f}")
+print(f"theta=10:  mean={np.mean(theta_10_vals):.4f}, std={np.std(theta_10_vals):.4f}")
+
+t, p = stats.ttest_ind(theta_05_vals, theta_10_vals)
+print(f"t={t:.3f}, p={p:.3f}")
+

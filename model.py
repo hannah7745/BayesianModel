@@ -55,7 +55,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         o_goal = 1 #fixed
         r_goal = 1 #fixed
         prior = inference.query(['a'], evidence={'s': s}).values
-        if degradation: 
+        if degradation or reversal: 
             posterior = inference.query(['a'], evidence={'s': s, 'o': o_goal}).values
         if devaluation:
             posterior = inference.query(['a'], evidence={'s': s, 'r': r_goal}).values
@@ -64,17 +64,17 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
 
         #---degradation
         if degradation and i > training:
-            p1 = .80 #p_o_given_a1_deg
-            p0 = .70 #p_o_given_a0_deg
+            p1 = .75 #p_o_given_a1_deg
+            p0 = .50 #p_o_given_a0_deg
         else:
-            p1 = .80 #p_o_given_a1
+            p1 = .75 #p_o_given_a1
             p0 = 0 #p_o_given_a0
 
         if degradation:
             if a == 1:
                 o = int(np.random.rand() < p1)
             else:
-                o = int(np.random.rand() < p0)
+                o = int(np.random.rand() < p0) # if a=0, in training always o=0 
 
         #---reversal
         if reversal and i > training: 
@@ -91,6 +91,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         #-----measure the performance of the model
         posterior_a0 = posterior[0]
         posterior_a1 = posterior[1]
+
 
         p_a1 = inference.query(['a'], evidence={'s': s}).values[1] #prior[1]
         p_o1_given_a = inference.query(['o'], evidence={'a': 1, 's': s}).values[o_goal]
@@ -112,13 +113,17 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
             phi.infer(obs_phi)
 
         #Update model
-        cpd_a = TabularCPD('a', 2, evidence=['s'], evidence_card=[2],
+        if vf:
+            cpd_a = TabularCPD('a', 2, evidence=['s'], evidence_card=[2],
                            values=theta.get_mean_cpd())
-        cpd_o = TabularCPD('o', 2, evidence=['a', 's'], evidence_card=[2, 2],
+            model.add_cpds(cpd_a)
+        if vb:
+            cpd_o = TabularCPD('o', 2, evidence=['a', 's'], evidence_card=[2, 2],
                             values=phi.get_mean_cpd().reshape(2, -1))
+            model.add_cpds(cpd_o)
         cpd_r = TabularCPD('r', 2, evidence=['o'], evidence_card=[2],
                             values=eta.get_mean_cpd())
-        model.add_cpds(cpd_a, cpd_o, cpd_r)
+        model.add_cpds(cpd_r)
 
         #Save data
         data.append({'i': i, 
@@ -134,7 +139,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
                      'p_o1_given_a': p_o1_given_a,
                      'p_o_given_s': p_o_given_s,
                      'p_r_given_a': p_r_given_a,
-                     'p_r_given_s': p_r_given_s
+                     'p_r_given_s': p_r_given_s, 
                      })
 
-    return data
+    return data #, phi.get_mean_cpd()
