@@ -1,3 +1,8 @@
+#This is the same model, but without using a Bayesian Network 
+#it's faster, but less detailed (makes no use of BeliefPropagation)
+#For understanding: model
+#For simulating: model_fast
+
 import numpy as np
 
 class Dirichlet():
@@ -30,18 +35,18 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         o_goal = 1
         r_goal = 1
 
-        theta_mean = theta.get_mean_cpd()       #p(a|s)
-        phi_mean = phi.get_mean_cpd()           #p(o|a,s)
-        eta_mean = eta.get_mean_cpd()           #p(r|o)
+        theta_mean = theta.get_mean_cpd() #p(a|s)
+        phi_mean = phi.get_mean_cpd() #p(o|a,s)
+        eta_mean = eta.get_mean_cpd() #p(r|o)
         prior = theta_mean[:, s]
 
         if degradation or reversal:
-            likelihood = phi_mean[o_goal, :, s]   #p(o|a,s)
+            likelihood = phi_mean[o_goal, :, s] #p(o|a,s)
             posterior_unnorm = likelihood * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
 
         elif devaluation:
-            # p(r|a,s) = sum_o p(r|o)*p(o|a,s)
+            #p(r|a,s) = sum_o p(r|o)*p(o|a,s)
             p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, :, s])
             posterior_unnorm = p_r_given_a * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
@@ -93,6 +98,9 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
             's': s,
             'a': a,
             'o': o,
+            'o_goal': o_goal,
+            'r_goal': r_goal,
+            'training': training,
             'posterior_a0': posterior_a0,
             'posterior_a1': posterior_a1,
             'p_a1': p_a1,

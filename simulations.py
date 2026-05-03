@@ -9,6 +9,9 @@ from model_fast import simulate_fast
 
 
 # %%
+#This is a more detailed simulation in order to look at:
+#-the posterior
+#-the actual action and the actual outcome
 paradim = 'Devaluation'
 
 deg_val, dev_val, rev_val = False, False, False
@@ -37,8 +40,6 @@ for pp in range(10):
     data_i['type'] = 'value-based'
     data = pd.concat((data, data_i))
 
-
-# %%
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, sharex=True, figsize=(10, 8))
 fig.suptitle(paradim, fontsize=16, fontweight='bold')
 
@@ -49,13 +50,11 @@ ax1.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degr
 ax1.set_xlabel('Trial')
 ax1.set_ylabel('Posterior Probability')
 ax1.legend()
-
 #Action Selection
 sns.lineplot(x='i', y='a', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax2)
 ax2.set_xlabel('Trial')
 ax2.set_ylabel('Action Selection')
 ax2.legend()
-
 #Outcome proportion
 sns.lineplot(x='i', y='o', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax3)
 #ax3.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
@@ -63,20 +62,20 @@ ax3.axhline(y=1, color='green', linestyle='-', label='o_goal')
 ax3.set_xlabel('Trial')
 ax3.set_ylabel('Proportion of outcome')
 ax3.legend()
-
 plt.tight_layout()
 plt.show()
 
 
 
 # %%
+#Simulation across training durations
 phi = 0.5
-theta = 0.5
+theta = 30
 n = 100
-degradation_val = False
-devaluation_val = True
+degradation_val = True
+devaluation_val = False
 reversal_val = False
-vf_system = False #set this to False to simulate the goal-directed system -> if True, we look at the combined system
+vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 
 data_training = pd.DataFrame()
 
@@ -117,8 +116,42 @@ ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " 
 
 plt.tight_layout()
 plt.show()
-    
+
+# %% 
+#Simulations across theta or phi
+changed_val = 'phi' 
+fixed = .5
+training = 20
+n = 40
+fig, ax = plt.subplots(figsize=(10, 5))
+
+for val in [0.5, 2.0, 5.0, 9.0]:
+    curves = []
+    for _ in range(n):
+        if changed_val == 'phi':
+            data = pd.DataFrame(simulate_fast(
+             degradation=True, phi_value=val, theta_value=fixed, training=training
+            ))
+        else:
+            data = pd.DataFrame(simulate_fast(
+             degradation=True, phi_value=fixed, theta_value=val, training=training
+            ))
+        curves.append(data['posterior_a1'].values)
+    mean_curve = np.mean(curves, axis=0)
+    if changed_val == 'phi': ax.plot(mean_curve, label=f'phi={val}')
+    if changed_val == 'theta': ax.plot(mean_curve, label=f'theta={val}')
+
+ax.axvline(20, color='r', linestyle='--', label='training end')
+ax.set_xlabel('trial')
+ax.set_ylabel('mean posterior_a1')
+if changed_val == 'phi': ax.set_title(f'Mean learning curves of phi (n={n})')
+if changed_val == 'theta': ax.set_title(f'Mean learning curves of theta (n={n})')
+ax.legend()
+plt.show()
+
+
 # %%
+#This was my test to assess whether theta has an effect in the vb-model!
 #keep in mind to add phi.get_mean_cpd() to return in model!
 #Here, I tried to investigate whether theta has a real effect
 #or if it's merely noise and due to the stochasticity in degradation
@@ -135,7 +168,7 @@ for _ in range(n):
     data2, phi2 = simulate_fast(degradation=True, vf=False, vb=True,
                            phi_value=0.5, theta_value=10,
                            training=50, trials=250)
-    
+                            # o  a  s
     theta_05_vals.append(phi1[1, 1, 0])
     theta_10_vals.append(phi2[1, 1, 0])
 

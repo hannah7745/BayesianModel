@@ -83,7 +83,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
             else: 
                 o = 1    
        
-        #---in devaluation, we change p(r|o) after learning, so that o=1 is not rewarding anymore
+        #---in devaluation, we change p(r|o) after learning
         if devaluation and i > training - 1: 
             eta.values = eta_table
 
@@ -91,7 +91,6 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         #-----measure the performance of the model
         posterior_a0 = posterior[0]
         posterior_a1 = posterior[1]
-
 
         p_a1 = inference.query(['a'], evidence={'s': s}).values[1] #prior[1]
         p_o1_given_a = inference.query(['o'], evidence={'a': 1, 's': s}).values[o_goal]
@@ -121,6 +120,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
             cpd_o = TabularCPD('o', 2, evidence=['a', 's'], evidence_card=[2, 2],
                             values=phi.get_mean_cpd().reshape(2, -1))
             model.add_cpds(cpd_o)
+
         cpd_r = TabularCPD('r', 2, evidence=['o'], evidence_card=[2],
                             values=eta.get_mean_cpd())
         model.add_cpds(cpd_r)
