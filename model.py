@@ -21,7 +21,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
              trials=300, training=100,
              phi_value=.5,                                       
              theta_value=.5,                                     
-             eta_table=np.array([[1, 99], [99, 1]], dtype=float) 
+             eta_table=np.array([[1, 1], [1, 1]], dtype=float) 
              ):                                                  
 
     #Dependencies
@@ -32,7 +32,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         ('o', 'r')
     ])
     #Define priors and CPDs
-    cpd_s = TabularCPD('s', 2, [[1], [0.]])  #defines p(s) - this is unnecessary for s=0
+    cpd_s = TabularCPD('s', 2, [[1], [0.]])  #defines p(s) - this will become necessary for binary s
     theta = Dirichlet(np.full((2, 2), theta_value, dtype=float))  #np.ones((2, 2)) / 2
     cpd_a = TabularCPD('a', 2, evidence=['s'], evidence_card=[2],
                        values=theta.get_mean_cpd())  # defines p(a | s)
@@ -142,4 +142,4 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
                      'p_r_given_s': p_r_given_s, 
                      })
 
-    return data #, phi.get_mean_cpd()
+    return data 

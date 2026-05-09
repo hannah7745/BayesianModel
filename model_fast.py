@@ -1,6 +1,6 @@
 #This is the same model, but without using a Bayesian Network 
 #it's faster, but less detailed (makes no use of BeliefPropagation)
-#For understanding: model
+#For specific understanding: model
 #For simulating: model_fast
 
 import numpy as np
@@ -20,7 +20,7 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
                   trials=300, training=100,
                   phi_value=.5,
                   theta_value=.5,
-                  eta_table=np.array([[1, 99], [99, 1]], dtype=float)):
+                  eta_table=np.array([[1, 1], [1, 1]], dtype=float)):
 
 
     theta = Dirichlet(np.full((2, 2), theta_value))
@@ -38,7 +38,7 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         theta_mean = theta.get_mean_cpd() #p(a|s)
         phi_mean = phi.get_mean_cpd() #p(o|a,s)
         eta_mean = eta.get_mean_cpd() #p(r|o)
-        prior = theta_mean[:, s]
+        prior = theta_mean[:, s] 
 
         if degradation or reversal:
             likelihood = phi_mean[o_goal, :, s] #p(o|a,s)
@@ -110,4 +110,4 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
             'p_r_given_s': p_r_given_s,
         })
 
-    return data
+    return data #, phi.get_mean_cpd()

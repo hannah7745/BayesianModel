@@ -15,7 +15,7 @@ from model_fast import simulate_fast
 paradim = 'Devaluation'
 
 deg_val, dev_val, rev_val = False, False, False
-eta_val = np.array([[99, 1], [1, 99]], dtype=float) 
+eta_val = np.array([[1, 1], [1, 1]], dtype=float) 
 if paradim == 'Degradation': 
     deg_val = True
 if paradim == 'Devaluation': 
@@ -69,13 +69,15 @@ plt.show()
 
 # %%
 #Simulation across training durations
-phi = 0.5
-theta = 30
-n = 100
+phi = 5
+theta = 1
+n = 250
 degradation_val = True
 devaluation_val = False
 reversal_val = False
 vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
+eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
+#eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 
 data_training = pd.DataFrame()
 
@@ -87,12 +89,11 @@ else: system = 'value-based'
 
 for training in [5, 10, 30, 50, 70]: 
     for pp in range(n):
-            data_i = simulate_fast(degradation=degradation_val, devaluation=devaluation_val, 
-                              vf=vf_system, reversal=reversal_val,
-                              training=training, trials=training+200, 
-                              eta_table=np.array([[1, 1], [1, 1]], dtype=float), 
-                              phi_value=phi, theta_value=theta
-                              )
+            data_i = simulate_fast(degradation=degradation_val, 
+                                   devaluation=devaluation_val, 
+                                   vf=vf_system, reversal=reversal_val,
+                                   training=training, trials=training+200, 
+                                   eta_table=eta, phi_value=phi, theta_value=theta)
             data_i = pd.DataFrame(data_i)
             data_i['pp'] = pp
             data_i['type'] = 'value-based'
@@ -106,46 +107,55 @@ data_training_post['relative_time'] = data_training_post['i'] - data_training_po
 
 fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
 fig.suptitle(f'{paradigm.capitalize()}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
-
 sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
 ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
 ax1.set_xlabel('Trials After Training')
 ax1.set_ylabel('Posterior Probability of action 1')
 ax1.legend(title='Training Duration')
 ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n), transform=ax1.transAxes, verticalalignment='top')
-
 plt.tight_layout()
 plt.show()
 
 # %% 
 #Simulations across theta or phi
+
+##Strange things happen with very small training duration
+
 changed_val = 'phi' 
-fixed = .5
-training = 20
-n = 40
+fixed = .5 #fixed start
+training = 10
+n = 300
+deg = True
+dev = False
+eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
+# eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 fig, ax = plt.subplots(figsize=(10, 5))
 
-for val in [0.5, 2.0, 5.0, 9.0]:
+for val in [0.5, 5.0, 9.0, 15, 30]:
     curves = []
     for _ in range(n):
         if changed_val == 'phi':
             data = pd.DataFrame(simulate_fast(
-             degradation=True, phi_value=val, theta_value=fixed, training=training
-            ))
+             devaluation=dev, degradation= deg, phi_value=val, theta_value=fixed, 
+             training=training, eta_table=eta))
         else:
             data = pd.DataFrame(simulate_fast(
-             degradation=True, phi_value=fixed, theta_value=val, training=training
-            ))
+             devaluation=dev, degradation=deg, phi_value=fixed, theta_value=val, 
+             training=training, eta_table=eta))
         curves.append(data['posterior_a1'].values)
     mean_curve = np.mean(curves, axis=0)
     if changed_val == 'phi': ax.plot(mean_curve, label=f'phi={val}')
     if changed_val == 'theta': ax.plot(mean_curve, label=f'theta={val}')
 
-ax.axvline(20, color='r', linestyle='--', label='training end')
-ax.set_xlabel('trial')
-ax.set_ylabel('mean posterior_a1')
-if changed_val == 'phi': ax.set_title(f'Mean learning curves of phi (n={n})')
-if changed_val == 'theta': ax.set_title(f'Mean learning curves of theta (n={n})')
+ax.axvline(training, color='r', linestyle='--', label='training end')
+ax.set_xlabel('Trial')
+ax.set_ylabel('Mean posterior a=1')
+if deg:
+    if changed_val == 'phi': ax.set_title(f'Degradation: Mean learning curves of phi (n={n}) - combined')
+    if changed_val == 'theta': ax.set_title(f'Degradation: Mean learning curves of theta (n={n}) - combined')
+elif dev:
+    if changed_val == 'phi': ax.set_title(f'Devaluation: Mean learning curves of phi (n={n}) - combined')
+    if changed_val == 'theta': ax.set_title(f'Devaluation: Mean learning curves of theta (n={n}) - combined')
 ax.legend()
 plt.show()
 
@@ -157,7 +167,7 @@ plt.show()
 #or if it's merely noise and due to the stochasticity in degradation
 import scipy.stats as stats
 
-n = 50
+n = 80
 theta_05_vals = []
 theta_10_vals = []
 
@@ -178,3 +188,5 @@ print(f"theta=10:  mean={np.mean(theta_10_vals):.4f}, std={np.std(theta_10_vals)
 t, p = stats.ttest_ind(theta_05_vals, theta_10_vals)
 print(f"t={t:.3f}, p={p:.3f}")
 
+
+# %%
