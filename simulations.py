@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from model import simulate
+#from model import simulate
 from model_fast import simulate_fast
 
 
@@ -12,7 +12,8 @@ from model_fast import simulate_fast
 #This is a more detailed simulation in order to look at:
 #-the posterior
 #-the actual action and the actual outcome
-paradim = 'Devaluation'
+paradim = 'Degradation'
+training = 5
 
 deg_val, dev_val, rev_val = False, False, False
 eta_val = np.array([[1, 1], [1, 1]], dtype=float) 
@@ -25,16 +26,16 @@ if paradim == 'Reversal':
     rev_val = True
 
 data = pd.DataFrame()
-for pp in range(10):
+for pp in range(200):
     data_i = simulate_fast(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
-                           eta_table=eta_val)
+                           eta_table=eta_val, training=training, trials=training+150)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
     data = pd.concat((data, data_i))
 
     data_i = simulate_fast(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
-                      eta_table=eta_val)
+                      eta_table=eta_val, training=training, trials=training+150)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'value-based'
@@ -69,15 +70,17 @@ plt.show()
 
 # %%
 #Simulation across training durations
-phi = 5
-theta = 1
-n = 250
-degradation_val = True
-devaluation_val = False
+#------
+phi = .5
+theta = .5
+n = 300
+degradation_val = False
+devaluation_val = True
 reversal_val = False
 vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
 #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
+#------
 
 data_training = pd.DataFrame()
 
@@ -87,7 +90,7 @@ if reversal_val: paradigm = 'reversal'
 if vf_system: system = 'combined'
 else: system = 'value-based'
 
-for training in [5, 10, 30, 50, 70]: 
+for training in [5, 10, 20, 30, 50, 80]: 
     for pp in range(n):
             data_i = simulate_fast(degradation=degradation_val, 
                                    devaluation=devaluation_val, 
@@ -107,7 +110,8 @@ data_training_post['relative_time'] = data_training_post['i'] - data_training_po
 
 fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
 fig.suptitle(f'{paradigm.capitalize()}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
-sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
+#sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
+sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', ax=ax1)
 ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
 ax1.set_xlabel('Trials After Training')
 ax1.set_ylabel('Posterior Probability of action 1')
@@ -116,20 +120,24 @@ ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " 
 plt.tight_layout()
 plt.show()
 
+
+
+
 # %% 
 #Simulations across theta or phi
 
 ##Strange things happen with very small training duration
-
-changed_val = 'phi' 
+#------
+changed_val = 'theta' 
 fixed = .5 #fixed start
-training = 10
+training = 20
 n = 300
 deg = True
 dev = False
 eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
-# eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
+#eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 fig, ax = plt.subplots(figsize=(10, 5))
+#------
 
 for val in [0.5, 5.0, 9.0, 15, 30]:
     curves = []
@@ -187,6 +195,8 @@ print(f"theta=10:  mean={np.mean(theta_10_vals):.4f}, std={np.std(theta_10_vals)
 
 t, p = stats.ttest_ind(theta_05_vals, theta_10_vals)
 print(f"t={t:.3f}, p={p:.3f}")
+
+
 
 
 # %%

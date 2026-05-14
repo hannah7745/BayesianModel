@@ -7,82 +7,152 @@ import seaborn as sns
 from model_fast import simulate_fast
 
 #%%
-#This is the untangled posterior, p(o|s,a) * p(a|s)
+#This is the untangled posterior, p(o|s,a) * p(a|s)/ p(r|s,a) * p(a|s)
 phi = .5
 theta = .5
 n = 100
 
 #%%
-#This is for contingency degradation
+#This is for reversal learning or contingency degradation
+task = "Degradation" #"Degradation" #"Devaluation"
 training = 10
+if task == "Reversal": rev_val, deg_val, dev_val = True, False, False
+elif task == "Degradation": rev_val, deg_val, dev_val = False, True, False
+elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
 data_pos = pd.DataFrame()
 for pp in range(n):
-    data_i = simulate_fast(degradation=True, 
+    data_i = simulate_fast(reversal=rev_val, degradation=deg_val, devaluation=dev_val,
                            training=training,
                            phi_value=phi, 
                            theta_value=theta,
-                           trials=100)
+                           trials=training + 200)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
     data_pos = pd.concat((data_pos, data_i))
 
-
-data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', #'p_o_given_s', 
+if task == "Reversal" or task == "Degradation":
+    data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', #'p_o_given_s', 
                                                              'p_o1_given_a', 'p_a1'], 
                           var_name='Probabilities', value_name='value')
-data_long['Probabilities'] = data_long['Probabilities'].replace({
+    data_long['Probabilities'] = data_long['Probabilities'].replace({
     'posterior_a1': 'Posterior for action 1', #general posterior
     'p_o1_given_a': 'P(o=1|a=1, s)', #phi
     'p_a1': 'P(a=1|s)', #theta
     #'p_o_given_s': 'P(o|s)' #normalization
-})
-
-fig, ax1 = plt.subplots(figsize=(10, 6))
-fig.suptitle('Degradation - combined system', fontsize=16, fontweight='bold')
-sns.lineplot(x='i', y='value', hue='Probabilities', style='type', data=data_long, ax=ax1)
-ax1.axvline(x=training, color='red', linestyle='--', label='Degradation')
-ax1.set_ylabel('Posterior probability in combined model')
-ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n), transform=ax1.transAxes, verticalalignment='top')
-ax1.set_xlabel('Trials')
-
-plt.tight_layout()
-plt.show()
-
-# %%
-#This is for devaluation
-data_pos = pd.DataFrame()
-training = 10
-for pp in range(n):
-    data_i = simulate_fast(devaluation=True, 
-                           training=training,
-                           phi_value=phi, 
-                           theta_value=theta,
-                           trials=100)
-    data_i = pd.DataFrame(data_i)
-    data_i['pp'] = pp
-    data_i['type'] = 'combined'
-    data_pos = pd.concat((data_pos, data_i))
-
-
-data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', 'p_o1_given_a', 'p_a1', #'p_o_given_s', 
+    })
+elif task == "Devaluation":
+    data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', 'p_o1_given_a', 'p_a1', #'p_o_given_s', 
                                                              'p_r_given_a', 'p_r_given_s'], 
                           var_name='Probabilities', value_name='value')
-data_long['Probabilities'] = data_long['Probabilities'].replace({
+    data_long['Probabilities'] = data_long['Probabilities'].replace({
     'posterior_a1': 'Posterior for action 1', #general posterior
     'p_o1_given_a': 'P(o=1|a=1, s)', #phi
     'p_a1': 'P(a=1|s)', #theta
     #'p_o_given_s': 'P(o|s)', #normalization
     'p_r_given_a': 'P(r=1|a=1, s)', #reward probability
     'p_r_given_s': 'P(r=1|s)' #
-})
+    })
 
 fig, ax1 = plt.subplots(figsize=(10, 6))
-fig.suptitle('Devaluation - combined system', fontsize=16, fontweight='bold')
+fig.suptitle(f'{task.capitalize()} - combined system', fontsize=16, fontweight='bold')
 sns.lineplot(x='i', y='value', hue='Probabilities', style='type', data=data_long, ax=ax1)
-ax1.axvline(x=training, color='red', linestyle='--', label='Devaluation')
+ax1.axvline(x=training, color='red', linestyle='--', label=task.capitalize())
 ax1.set_ylabel('Posterior probability in combined model')
-ax1.set_xlabel('Trials')
 ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n), transform=ax1.transAxes, verticalalignment='top')
+ax1.set_xlabel('Trials')
+
 plt.tight_layout()
 plt.show()
+
+
+
+# %%
+#matching to Miller et al. (2019) 
+#reversal learning, plot of action a=1/A and a=0/B
+#------
+TASK = "rev" #options: "deg", "dev", "rev"
+fixed_t = .5 #fixed start
+fixed_p = .5
+training = 20
+n = 100
+trials = training + 600
+
+if TASK == "deg": deg, dev, rev = True, False, False
+elif TASK == "dev": deg, dev, rev = False, True, False
+elif TASK == "rev": deg, dev, rev = False, False, True
+
+eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
+#eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
+fig, ax = plt.subplots(figsize=(10, 3))
+#------
+curves_a0 = []
+curves_a1 = []
+for _ in range(n):
+    data = pd.DataFrame(simulate_fast(
+     devaluation=dev, degradation=deg, reversal=rev, phi_value=fixed_p, theta_value=fixed_t,
+     training=training, trials=trials, eta_table=eta))
+    curves_a0.append(data['posterior_a0'].values)
+    curves_a1.append(data['posterior_a1'].values)
+mean_curve_a0 = np.mean(curves_a0, axis=0)
+mean_curve_a1 = np.mean(curves_a1, axis=0)
+ax.plot(mean_curve_a0, label=f'phi={fixed_p}, theta={fixed_t} (a=0)', color='#d6604d')
+ax.plot(mean_curve_a1, label=f'phi={fixed_p}, theta={fixed_t} (a=1)', color='#2166ac')
+ax.set_xlabel('Trial')
+ax.set_ylabel('Choice probability')
+ax.axvline(training, color='#808080', linestyle='--', label='training end')
+ax.set_title(f'{TASK.capitalize()}: Choice probability')
+ax.legend()
+plt.show()
+
+
+# %%
+#Overtraining effects plots, similar to Miller et al. 2019
+#to adequately plot it, I need: 
+#-combined model
+#-training bins with approx. 5 steps (they have way more trials, but our model is more sensitive)
+#-plot the posterior at these timepoints in training
+#-once generally for training (so infinite training basically), and once when devaluation after these resepctive timesteps
+#------
+task = "Devaluation" #"Devaluation"
+training_lengths = np.arange(5, 120, 2)
+phi = .5
+theta = .5
+n = 200
+
+if task =="Degradation": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+    {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+]
+elif task =="Devaluation": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+    {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+]
+
+results = []
+
+for cond in conditions:
+    for training in training_lengths:
+        posteriors = []
+        for pp in range(n):
+            data_i = simulate_fast(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 2)
+            #Find the row where i == training + 1
+            for row in data_i:
+                if row['i'] == training + 1:
+                    posteriors.append(row['posterior_a1'])
+                    break
+        avg_posterior = np.mean(posteriors)
+        results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior})
+
+results_df = pd.DataFrame(results)
+
+fig, ax = plt.subplots(figsize=(10, 6))
+sns.lineplot(x='training', y='posterior_a1', hue='condition', data=results_df, ax=ax)
+ax.set_xlabel('Number of trials in training phase')
+ax.set_ylabel('Posterior probability of action 1/Probability of press')
+ax.set_title(f'{task}: Overtraining effects on posterior a1')
+plt.show()
+
+
+# %%

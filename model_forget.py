@@ -1,0 +1,101 @@
+#Implement a "forgetting" model
+import numpy as np
+
+from model import Dirichlet
+
+def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, reversal=False,
+                  trials=300, training=100,
+                  phi_value=.5,
+                  theta_value=.5,
+                  eta_table=np.array([[1, 1], [1, 1]], dtype=float)):
+
+
+    theta = Dirichlet(np.full((2, 2), theta_value))
+    phi = Dirichlet(np.full((2, 2, 2), phi_value))
+    eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
+
+    data = []
+
+    for i in range(trials):
+
+        s = 0
+        o_goal = 1
+        r_goal = 1
+
+        theta_mean = theta.get_mean_cpd() #p(a|s)
+        phi_mean = phi.get_mean_cpd() #p(o|a,s)
+        eta_mean = eta.get_mean_cpd() #p(r|o)
+        prior = theta_mean[:, s] 
+
+        if devaluation:
+            #p(r|a,s) = sum_o p(r|o)*p(o|a,s)
+            p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, :, s])
+            posterior_unnorm = p_r_given_a * prior
+            posterior = posterior_unnorm / posterior_unnorm.sum()
+
+        else:
+            # No task: use basic posterior (same as degradation/reversal)
+            likelihood = phi_mean[o_goal, :, s] #p(o|a,s)
+            posterior_unnorm = likelihood * prior
+            posterior = posterior_unnorm / posterior_unnorm.sum()
+
+        a = np.random.choice([0, 1], p=posterior)
+        o = a
+
+        if degradation and i > training:
+            p1 = .75
+            p0 = .50
+        else:
+            p1 = .75
+            p0 = 0
+
+        if degradation:
+            if a == 1:
+                o = int(np.random.rand() < p1)
+            else:
+                o = int(np.random.rand() < p0)
+
+        if reversal and i > training: 
+            if a == 1:
+                o = 0
+            else: 
+                o = 1  
+
+        if devaluation and i > training - 1:
+            eta.values = eta_table
+
+        posterior_a0 = posterior[0]
+        posterior_a1 = posterior[1]
+
+        p_a1 = prior[1]
+
+        p_o1_given_a = phi_mean[o_goal, 1, s]
+        p_o_given_s = (phi_mean[o_goal, :, s] @ prior)
+
+        p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, 1, s])
+        p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
+
+        if vf:
+            theta.values[a, s] += 1
+
+        if vb:
+            phi.values[o, a, s] += 1
+
+        data.append({
+            'i': i,
+            's': s,
+            'a': a,
+            'o': o,
+            'o_goal': o_goal,
+            'r_goal': r_goal,
+            'training': training,
+            'posterior_a0': posterior_a0,
+            'posterior_a1': posterior_a1,
+            'p_a1': p_a1,
+            'p_o1_given_a': p_o1_given_a,
+            'p_o_given_s': p_o_given_s,
+            'p_r_given_a': p_r_given_a,
+            'p_r_given_s': p_r_given_s,
+        })
+
+    return data

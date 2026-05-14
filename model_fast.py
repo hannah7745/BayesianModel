@@ -40,15 +40,15 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         eta_mean = eta.get_mean_cpd() #p(r|o)
         prior = theta_mean[:, s] 
 
-        if degradation or reversal:
-            likelihood = phi_mean[o_goal, :, s] #p(o|a,s)
-            posterior_unnorm = likelihood * prior
-            posterior = posterior_unnorm / posterior_unnorm.sum()
-
-        elif devaluation:
+        if devaluation:
             #p(r|a,s) = sum_o p(r|o)*p(o|a,s)
             p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, :, s])
             posterior_unnorm = p_r_given_a * prior
+            posterior = posterior_unnorm / posterior_unnorm.sum()
+
+        else: #deg, rev and no task
+            likelihood = phi_mean[o_goal, :, s] #p(o|a,s)
+            posterior_unnorm = likelihood * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
 
         a = np.random.choice([0, 1], p=posterior)

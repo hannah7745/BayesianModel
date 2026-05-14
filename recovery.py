@@ -1,3 +1,4 @@
+#%%
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -6,11 +7,6 @@ from scipy.optimize import minimize
 
 from model import Dirichlet
 from model_fast import simulate_fast
-
-#ToDo: minimize, recovery only after training in paradigms 
-#ToDo: look at different training durations!!! 
-#ToDo: investigate whether there is a much higher difference between extremes, 
-#      and also when steps are smaller!!!
 
 #these are the helping functions
 def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg", postprob=True):
@@ -66,34 +62,34 @@ def recover(data, fixed=0.5, start=0.5, end=10, recover_par='phi', paradigm="deg
     if recover_par == 'phi':
         result = minimize(lambda x: loglikelihood(fixed, x[0], data, recover_par, paradigm, postprob), 
                         x0=[start], 
-                        bounds=[(0.01, 20)]) #end?
+                        bounds=[(0.01, end+5)]) #end?
     elif recover_par == 'theta': 
         result = minimize(lambda x: loglikelihood(x[0], fixed, data, recover_par, paradigm, postprob), 
                         x0=[start], 
-                        bounds=[(0.01, 20)])
+                        bounds=[(0.01, end+5)])
     
     return result.x[0]
+
+#the large errorbars currently are *not* likely due to:
+#bounds, start of x0, trials, n, 
 
 
 #these are the crucial parameters for recovery 
 #------
-RECOVER = 'phi'
-TASK = "deg" #either "deg"/"dev"/"rev"
-recover_end = 15
+RECOVER = 'theta'
+TASK = "dev" #either "deg"/"dev"/"rev"
+recover_end = 18
 dirichlet = np.arange(0.5, recover_end, 0.5)
-n = 200
-training = 20
-trials_num = 100
+n = 300
+training = 35
+trials_num = training + 50
 fixed = .5 
 use_post = True #this is for looking at the posterior
 #-----
 
-if TASK == "deg": 
-    deg, dev, rev = True, False, False
-elif TASK == "dev": 
-    deg, dev, rev = False, True, False
-elif TASK == "rev": 
-    deg, dev, rev = False, False, True
+if TASK == "deg": deg, dev, rev = True, False, False
+elif TASK == "dev": deg, dev, rev = False, True, False
+elif TASK == "rev": deg, dev, rev = False, False, True
 
 results = []
 
@@ -134,7 +130,6 @@ plt.grid(True)
 plt.legend()
 plt.show()
 
-
 #This is the mean plot
 df = pd.DataFrame(results)
 grouped = df.groupby('true_value')['recovered_value']
@@ -155,3 +150,5 @@ if rev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SD) - Reversa
 plt.grid(True)
 plt.legend()
 plt.show()
+
+# %%
