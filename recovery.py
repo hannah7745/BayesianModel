@@ -13,7 +13,7 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
 
     theta = Dirichlet(np.full((2, 2), theta_value))
     phi = Dirichlet(np.full((2, 2, 2), phi_value))
-    eta = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))
+    #eta = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))
     r_goal = 1
     
     log_likelihood = 0
@@ -22,6 +22,11 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
         s = trial.s
         a = trial.a
         o = trial.o
+
+        if trial.i > trial.training + 1:
+            eta = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))
+        else:
+            eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
 
         #this is to measure recovery through the posterior, and not individual phi/theta
         if postprob:
@@ -57,35 +62,44 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
     return -log_likelihood #minimizing log-likelihood
 
 
-def recover(data, fixed=0.5, start=0.5, end=10, recover_par='phi', paradigm="deg", postprob=True):
+def recover(data, fixed=0.5, starts=None, end=10, recover_par='phi', paradigm="deg", postprob=True):
+    if starts is None:
+        starts = [0.5]
 
-    if recover_par == 'phi':
-        result = minimize(lambda x: loglikelihood(fixed, x[0], data, recover_par, paradigm, postprob), 
-                        x0=[start], 
-                        bounds=[(0.01, end+5)]) #end?
-    elif recover_par == 'theta': 
-        result = minimize(lambda x: loglikelihood(x[0], fixed, data, recover_par, paradigm, postprob), 
-                        x0=[start], 
-                        bounds=[(0.01, end+5)])
-    
-    return result.x[0]
+    best_result = None
+    for start in starts:
+        if recover_par == 'phi':
+            result = minimize(
+                lambda x: loglikelihood(fixed, x[0], data, recover_par, paradigm, postprob),
+                x0=[start],
+                bounds=[(0.1, end)])
+        elif recover_par == 'theta':
+            result = minimize(
+                lambda x: loglikelihood(x[0], fixed, data, recover_par, paradigm, postprob),
+                x0=[start],
+                bounds=[(0.1, end)])
+
+        if best_result is None or result.fun < best_result.fun:
+            best_result = result
+
+    return best_result.x[0]
 
 #the large errorbars currently are *not* likely due to:
-#bounds, start of x0, trials, n, 
+#start of x0, trials, n, 
 
 
 #these are the crucial parameters for recovery 
 #------
 RECOVER = 'theta'
 TASK = "dev" #either "deg"/"dev"/"rev"
-recover_end = 18
+recover_end = 30
 dirichlet = np.arange(0.5, recover_end, 0.5)
 n = 300
-training = 35
-trials_num = training + 50
-fixed = .5 
+training = 50
+trials_num = training + 150
+fixed = .5
 use_post = True #this is for looking at the posterior
-#-----
+start_x0 = None #this is for starting point of optimization
 
 if TASK == "deg": deg, dev, rev = True, False, False
 elif TASK == "dev": deg, dev, rev = False, True, False
@@ -104,7 +118,7 @@ for value in dirichlet:
             data = pd.DataFrame(simulate_fast(degradation=deg, devaluation=dev, reversal=rev,
                                               phi_value=fixed, theta_value=value,
                                               training=training, trials=trials_num))
-        rec_value = recover(data, recover_par=RECOVER, end=recover_end, paradigm=TASK, postprob=use_post)
+        rec_value = recover(data, starts=start_x0, recover_par=RECOVER, end=recover_end, paradigm=TASK, postprob=use_post)
         results.append({'true_value': value, 'recovered_value': rec_value})
 
 df_results = pd.DataFrame(results)
@@ -138,17 +152,35 @@ sds = grouped.std()
 
 plt.figure(figsize=(8, 6))
 ax = plt.gca()
-plt.errorbar(means.index, means.values, yerr=sds.values, fmt='o', capsize=4, label='Mean ± SD')
+#plt.errorbar(means.index, means.values, yerr=sds.values, fmt='o', capsize=4, label='Mean ± SD')
+grouped = df.groupby('true_value')['recovered_value']
+means = grouped.mean()
+sds = grouped.std(ddof=1)
+ns = grouped.count()
+sems = sds / np.sqrt(ns)
+plt.errorbar(means.index, means.values, yerr=sems.values, fmt='o', capsize=4, label='Mean ± SEM')
+
 plt.plot([0, max_v], [0, max_v], 'r--', label='Ideal')
 plt.xlabel(f'True {RECOVER}')
-plt.ylabel(f'Recovered {RECOVER} (mean ± sd)')
+plt.ylabel(f'Recovered {RECOVER} (mean ± sem)')
 if RECOVER == 'phi': plt.text(0.8, 0.05, "Theta = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='bottom')
 elif RECOVER == 'theta': plt.text(0.8, 0.05, "Phi = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='bottom')
-if deg == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SD) - Degradation')
-if dev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SD) - Devaluation')
-if rev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SD) - Reversal')
+if deg == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Degradation')
+if dev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Devaluation')
+if rev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Reversal')
 plt.grid(True)
 plt.legend()
 plt.show()
 
+# %%
+#Correlation estimates
+from scipy.stats import pearsonr, spearmanr
+
+corr_pearson, p_pearson = pearsonr(true_values, recovered_values)
+corr_spearman, p_spearman = spearmanr(true_values, recovered_values)
+rmse = np.sqrt(np.mean((true_values - recovered_values)**2))
+
+print(f"Pearson r = {corr_pearson:.3f} (p={p_pearson:.4f})")
+print(f"Spearman ρ = {corr_spearman:.3f} (p={p_spearman:.4f})")
+print(f"RMSE = {rmse:.3f}")
 # %%

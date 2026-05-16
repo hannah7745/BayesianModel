@@ -13,6 +13,21 @@
 #Pool: they measure abs. press by block and session
 #Luque: they measure RT per trial, but here it would be relevant to asses
 
+#------------------------
+#Ideas on how to fit the model:
+#------------------------
+#-in Vaghi and Pool, we have rel_press. Although this goes higher than 1, it could still be used as a proxy
+# for the posterior a1
+#the issue is just, that this results in blocks (12 blocks x 4 sessions), 
+# so I could just look at one number per training, and per degradation
+# and don't know whether thats enough... because multiple parameters (phi, theta, training)
+# could lead to the same rel_press
+
+#- I could also collapse the multiple presses that are possible within a 1s bin into just one press,
+#  and count that as a trial. Though I'd lose information...
+#  but it would work?
+
+#ah shoot, there is no o, not measured in the data as it seems
 
 #---Is it possible to implement no discret space, but allow the model to press at any rate?
 #Allows for comparison with the data

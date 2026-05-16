@@ -74,10 +74,10 @@ plt.show()
 phi = .5
 theta = .5
 n = 300
-degradation_val = False
-devaluation_val = True
+degradation_val = True
+devaluation_val = False
 reversal_val = False
-vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
+vf_system = False #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
 #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 #------
@@ -96,7 +96,9 @@ for training in [5, 10, 20, 30, 50, 80]:
                                    devaluation=devaluation_val, 
                                    vf=vf_system, reversal=reversal_val,
                                    training=training, trials=training+200, 
-                                   eta_table=eta, phi_value=phi, theta_value=theta)
+                                   eta_table=eta, phi_value=phi, theta_value=theta, 
+                                   p_oa_deg=np.array([.95, .75]),
+                                   p_oa=np.array([0, .75]))
             data_i = pd.DataFrame(data_i)
             data_i['pp'] = pp
             data_i['type'] = 'value-based'
@@ -126,7 +128,6 @@ plt.show()
 # %% 
 #Simulations across theta or phi
 
-##Strange things happen with very small training duration
 #------
 changed_val = 'theta' 
 fixed = .5 #fixed start
@@ -197,6 +198,3 @@ t, p = stats.ttest_ind(theta_05_vals, theta_10_vals)
 print(f"t={t:.3f}, p={p:.3f}")
 
 
-
-
-# %%

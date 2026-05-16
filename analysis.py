@@ -25,7 +25,8 @@ for pp in range(n):
                            training=training,
                            phi_value=phi, 
                            theta_value=theta,
-                           trials=training + 200)
+                           trials=training + 400
+                           )
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
@@ -76,7 +77,7 @@ fixed_t = .5 #fixed start
 fixed_p = .5
 training = 20
 n = 100
-trials = training + 600
+trials = training + 500
 
 if TASK == "deg": deg, dev, rev = True, False, False
 elif TASK == "dev": deg, dev, rev = False, True, False
@@ -104,6 +105,7 @@ ax.axvline(training, color='#808080', linestyle='--', label='training end')
 ax.set_title(f'{TASK.capitalize()}: Choice probability')
 ax.legend()
 plt.show()
+
 
 
 # %%
@@ -155,4 +157,61 @@ ax.set_title(f'{task}: Overtraining effects on posterior a1')
 plt.show()
 
 
+# %%
+#Matching to Vaghi et al. (2019)
+#Different contingencies - simulation 
+ 
+contingencies = [
+    {
+        'name': 'deltap_minus_0.2',
+        'deltap': -0.2,
+        'p_oa_deg': np.array([0.95, 0.75]),
+        'p_oa': np.array([0.0, 0.75])
+    },
+    {
+        'name': 'deltap_0',
+        'deltap': 0.0,
+        'p_oa_deg': np.array([0.75, 0.75]),
+        'p_oa': np.array([0.0, 0.75])
+    },
+    {
+        'name': 'deltap_0.2',
+        'deltap': 0.2,
+        'p_oa_deg': np.array([0.55, 0.75]),
+        'p_oa': np.array([0.0, 0.75])
+    },
+]
+#-------
+training = 50
+phi = 0.5
+theta = 0.5
+n = 200
+after_trials = training + 50  #trial after degradation has kicked in
+#-------
+
+results = []
+for cond in contingencies:
+    for phase, trial_idx in [('training', training), ('degraded', after_trials)]:
+        posteriors = []
+        for pp in range(n):
+            data_i = simulate_fast(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
+                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'])
+            row = next(row for row in data_i if row['i'] == trial_idx)
+            posteriors.append(row['posterior_a1'])
+
+        results.append({
+            'contingency': cond['name'],
+            'phase': phase,
+            'posterior_a1': np.mean(posteriors)
+        })
+
+results_df = pd.DataFrame(results)
+
+fig, ax = plt.subplots(figsize=(10, 6))
+sns.lineplot(x='contingency', y='posterior_a1', hue='phase',
+             marker='o', data=results_df, ax=ax)
+ax.set_xlabel('Contingency')
+ax.set_ylabel('Posterior probability of action 1')
+ax.set_title('Training vs degraded response across contingencies')
+plt.show()
 # %%

@@ -21,7 +21,9 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
              trials=300, training=100,
              phi_value=.5,                                       
              theta_value=.5,                                     
-             eta_table=np.array([[1, 1], [1, 1]], dtype=float) 
+             eta_table=np.array([[1, 1], [1, 1]], dtype=float), 
+             p_oa_deg=np.array([.5, .75]), 
+             p_oa=np.array([0, .75])
              ):                                                  
 
     #Dependencies
@@ -59,16 +61,17 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
             posterior = inference.query(['a'], evidence={'s': s, 'o': o_goal}).values
         if devaluation:
             posterior = inference.query(['a'], evidence={'s': s, 'r': r_goal}).values
+        else: posterior = inference.query(['a'], evidence={'s': s, 'o': o_goal}).values
         a = np.random.choice([0, 1], p=posterior)
         o = a 
 
         #---degradation
         if degradation and i > training:
-            p1 = .75 #p_o_given_a1_deg
-            p0 = .50 #p_o_given_a0_deg
+            p1 = p_oa_deg[1] #p_o_given_a1_deg
+            p0 = p_oa_deg[0] #p_o_given_a0_deg
         else:
-            p1 = .75 #p_o_given_a1
-            p0 = 0 #p_o_given_a0
+            p1 = p_oa[1] #p_o_given_a1
+            p0 = p_oa[0] #p_o_given_a0
 
         if degradation:
             if a == 1:

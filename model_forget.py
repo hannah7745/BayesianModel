@@ -1,18 +1,38 @@
-#Implement a "forgetting" model
+#Implementation of a "forgetting" model
+#Here, after approx. x trials, the model forgets all previously learned matrices/+1 of phi/theta 
+#interval [t, t+x] is the period used as learned evidence
+#t-1 is forgotten
+#this only starts after enough trials have accumulated, 
+#so after x trials, the model starts forgetting the first trial, after x+1 trials, it starts forgetting the second trial, etc.
+
+#This is a different model that allows for model comparison 
+
+
 import numpy as np
+from collections import deque
 
 from model import Dirichlet
 
-def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, reversal=False,
+def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reversal=False,
                   trials=300, training=100,
                   phi_value=.5,
                   theta_value=.5,
-                  eta_table=np.array([[1, 1], [1, 1]], dtype=float)):
+                  eta_table=np.array([[1, 1], [1, 1]], dtype=float),
+                  p_oa_deg=np.array([.5, .75]),
+                  p_oa=np.array([0, .75]),
+                  forget_window=None):
 
 
-    theta = Dirichlet(np.full((2, 2), theta_value))
-    phi = Dirichlet(np.full((2, 2, 2), phi_value))
+    theta_prior = np.full((2, 2), theta_value, dtype=float)
+    phi_prior = np.full((2, 2, 2), phi_value, dtype=float)
     eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
+
+    if forget_window is not None and forget_window > 0:
+        history = deque(maxlen=forget_window)
+    else:
+        history = None
+        theta = Dirichlet(theta_prior.copy())
+        phi = Dirichlet(phi_prior.copy())
 
     data = []
 
@@ -22,20 +42,34 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         o_goal = 1
         r_goal = 1
 
-        theta_mean = theta.get_mean_cpd() #p(a|s)
-        phi_mean = phi.get_mean_cpd() #p(o|a,s)
-        eta_mean = eta.get_mean_cpd() #p(r|o)
-        prior = theta_mean[:, s] 
+
+        if history is None:
+            theta_mean = theta.get_mean_cpd()
+            phi_mean = phi.get_mean_cpd()
+        else:
+            theta = Dirichlet(theta_prior.copy())
+            phi = Dirichlet(phi_prior.copy())
+            for s_prev, a_prev, o_prev in history:
+                if vf:
+                    obs_theta = np.zeros((2, 2), dtype=float)
+                    obs_theta[a_prev, s_prev] = 1
+                    theta.infer(obs_theta)
+                if vb:
+                    obs_phi = np.zeros((2, 2, 2), dtype=float)
+                    obs_phi[o_prev, a_prev, s_prev] = 1
+                    phi.infer(obs_phi)
+            theta_mean = theta.get_mean_cpd()
+            phi_mean = phi.get_mean_cpd()
+
+        eta_mean = eta.get_mean_cpd()  # p(r|o)
+        prior = theta_mean[:, s]
 
         if devaluation:
-            #p(r|a,s) = sum_o p(r|o)*p(o|a,s)
             p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, :, s])
             posterior_unnorm = p_r_given_a * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
-
         else:
-            # No task: use basic posterior (same as degradation/reversal)
-            likelihood = phi_mean[o_goal, :, s] #p(o|a,s)
+            likelihood = phi_mean[o_goal, :, s]  # p(o|a,s)
             posterior_unnorm = likelihood * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
 
@@ -43,11 +77,11 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         o = a
 
         if degradation and i > training:
-            p1 = .75
-            p0 = .50
+            p1 = p_oa_deg[1]  # p_o_given_a1_deg
+            p0 = p_oa_deg[0]  # p_o_given_a0_deg
         else:
-            p1 = .75
-            p0 = 0
+            p1 = p_oa[1]  # p_o_given_a1
+            p0 = p_oa[0]  # p_o_given_a0
 
         if degradation:
             if a == 1:
@@ -55,11 +89,11 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
             else:
                 o = int(np.random.rand() < p0)
 
-        if reversal and i > training: 
+        if reversal and i > training:
             if a == 1:
                 o = 0
-            else: 
-                o = 1  
+            else:
+                o = 1
 
         if devaluation and i > training - 1:
             eta.values = eta_table
@@ -68,18 +102,18 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         posterior_a1 = posterior[1]
 
         p_a1 = prior[1]
-
         p_o1_given_a = phi_mean[o_goal, 1, s]
         p_o_given_s = (phi_mean[o_goal, :, s] @ prior)
-
         p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, 1, s])
         p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
 
-        if vf:
-            theta.values[a, s] += 1
-
-        if vb:
-            phi.values[o, a, s] += 1
+        if history is None:
+            if vf:
+                theta.values[a, s] += 1
+            if vb:
+                phi.values[o, a, s] += 1
+        else:
+            history.append((s, a, o))
 
         data.append({
             'i': i,
@@ -99,3 +133,5 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         })
 
     return data
+
+
