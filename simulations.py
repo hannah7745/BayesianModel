@@ -6,6 +6,7 @@ import seaborn as sns
 
 #from model import simulate
 from model_fast import simulate_fast
+from model_forget import simulate_forget
 
 
 # %%
@@ -13,7 +14,7 @@ from model_fast import simulate_fast
 #-the posterior
 #-the actual action and the actual outcome
 paradim = 'Degradation'
-training = 5
+training = 50
 
 deg_val, dev_val, rev_val = False, False, False
 eta_val = np.array([[1, 1], [1, 1]], dtype=float) 
@@ -74,10 +75,11 @@ plt.show()
 phi = .5
 theta = .5
 n = 300
+forget = None
 degradation_val = True
 devaluation_val = False
 reversal_val = False
-vf_system = False #set this to False to simulate the goal-directed system -> if True, we look at the combined system
+vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
 #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 #------
@@ -92,13 +94,14 @@ else: system = 'value-based'
 
 for training in [5, 10, 20, 30, 50, 80]: 
     for pp in range(n):
-            data_i = simulate_fast(degradation=degradation_val, 
+            data_i = simulate_forget(degradation=degradation_val, 
                                    devaluation=devaluation_val, 
                                    vf=vf_system, reversal=reversal_val,
                                    training=training, trials=training+200, 
                                    eta_table=eta, phi_value=phi, theta_value=theta, 
-                                   p_oa_deg=np.array([.95, .75]),
-                                   p_oa=np.array([0, .75]))
+                                   p_oa_deg=np.array([.5, .75]),
+                                   p_oa=np.array([0, .75]),
+                                   forget_window=forget)
             data_i = pd.DataFrame(data_i)
             data_i['pp'] = pp
             data_i['type'] = 'value-based'
@@ -118,7 +121,7 @@ ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
 ax1.set_xlabel('Trials After Training')
 ax1.set_ylabel('Posterior Probability of action 1')
 ax1.legend(title='Training Duration')
-ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n), transform=ax1.transAxes, verticalalignment='top')
+ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, verticalalignment='top')
 plt.tight_layout()
 plt.show()
 
@@ -129,9 +132,9 @@ plt.show()
 #Simulations across theta or phi
 
 #------
-changed_val = 'theta' 
+changed_val = 'phi' 
 fixed = .5 #fixed start
-training = 20
+training = 30
 n = 300
 deg = True
 dev = False

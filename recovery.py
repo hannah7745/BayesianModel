@@ -23,7 +23,7 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
         a = trial.a
         o = trial.o
 
-        if trial.i > trial.training + 1:
+        if trial.i > trial.training + 1 and paradigm == "dev":
             eta = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))
         else:
             eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
@@ -90,12 +90,12 @@ def recover(data, fixed=0.5, starts=None, end=10, recover_par='phi', paradigm="d
 
 #these are the crucial parameters for recovery 
 #------
-RECOVER = 'theta'
-TASK = "dev" #either "deg"/"dev"/"rev"
-recover_end = 30
+RECOVER = 'phi'
+TASK = "deg" #either "deg"/"dev"/"rev"
+recover_end = 15
 dirichlet = np.arange(0.5, recover_end, 0.5)
-n = 300
-training = 50
+n = 200
+training = 20
 trials_num = training + 150
 fixed = .5
 use_post = True #this is for looking at the posterior
@@ -180,6 +180,7 @@ corr_pearson, p_pearson = pearsonr(true_values, recovered_values)
 corr_spearman, p_spearman = spearmanr(true_values, recovered_values)
 rmse = np.sqrt(np.mean((true_values - recovered_values)**2))
 
+print(f"{RECOVER} Recovery, {TASK}, training={training} - Correlation and RMSE:")
 print(f"Pearson r = {corr_pearson:.3f} (p={p_pearson:.4f})")
 print(f"Spearman ρ = {corr_spearman:.3f} (p={p_spearman:.4f})")
 print(f"RMSE = {rmse:.3f}")

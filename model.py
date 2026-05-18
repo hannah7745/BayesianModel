@@ -96,7 +96,8 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         posterior_a1 = posterior[1]
 
         p_a1 = inference.query(['a'], evidence={'s': s}).values[1] #prior[1]
-        p_o1_given_a = inference.query(['o'], evidence={'a': 1, 's': s}).values[o_goal]
+        p_o1_given_a1 = inference.query(['o'], evidence={'a': 1, 's': s}).values[o_goal]
+        p_o1_given_a0 = inference.query(['o'], evidence={'a': 0, 's': s}).values[o_goal]
         p_o_given_s = inference.query(['o'], evidence={'s': s}).values[o_goal]
 
         #Relevant for devaluation
@@ -139,7 +140,8 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
                      'posterior_a0': posterior_a0,
                      'posterior_a1': posterior_a1, 
                      'p_a1': p_a1,
-                     'p_o1_given_a': p_o1_given_a,
+                     'p_o1_given_a1': p_o1_given_a1,
+                     'p_o1_given_a0': p_o1_given_a0,
                      'p_o_given_s': p_o_given_s,
                      'p_r_given_a': p_r_given_a,
                      'p_r_given_s': p_r_given_s, 

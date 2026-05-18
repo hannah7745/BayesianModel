@@ -84,7 +84,8 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
 
         p_a1 = prior[1]
 
-        p_o1_given_a = phi_mean[o_goal, 1, s]
+        p_o1_given_a1 = phi_mean[o_goal, 1, s]
+        p_o1_given_a0 = phi_mean[o_goal, 0, s]
         p_o_given_s = (phi_mean[o_goal, :, s] @ prior)
 
         p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, 1, s])
@@ -107,10 +108,11 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
             'posterior_a0': posterior_a0,
             'posterior_a1': posterior_a1,
             'p_a1': p_a1,
-            'p_o1_given_a': p_o1_given_a,
+            'p_o1_given_a1': p_o1_given_a1,
             'p_o_given_s': p_o_given_s,
             'p_r_given_a': p_r_given_a,
             'p_r_given_s': p_r_given_s,
+            'p_o1_given_a0': p_o1_given_a0
         })
 
     return data #, phi.get_mean_cpd()

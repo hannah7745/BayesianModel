@@ -5,17 +5,22 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from model_fast import simulate_fast
+from model_forget import simulate_forget
 
 #%%
 #This is the untangled posterior, p(o|s,a) * p(a|s)/ p(r|s,a) * p(a|s)
 phi = .5
 theta = .5
-n = 100
+n = 300
 
 #%%
 #This is for reversal learning or contingency degradation
-task = "Degradation" #"Degradation" #"Devaluation"
-training = 10
+task = "Degradation" #"Degradation" 
+training = 40
+forget = None
+p_oa_deg = np.array([0.75, 0.75])
+p_oa = np.array([0.0, 0.75])
+
 if task == "Reversal": rev_val, deg_val, dev_val = True, False, False
 elif task == "Degradation": rev_val, deg_val, dev_val = False, True, False
 elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
@@ -25,8 +30,9 @@ for pp in range(n):
                            training=training,
                            phi_value=phi, 
                            theta_value=theta,
-                           trials=training + 400
-                           )
+                           trials=training + 400, 
+                           #forget_window=forget, 
+                           p_oa_deg=p_oa_deg, p_oa=p_oa)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
@@ -34,21 +40,23 @@ for pp in range(n):
 
 if task == "Reversal" or task == "Degradation":
     data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', #'p_o_given_s', 
-                                                             'p_o1_given_a', 'p_a1'], 
+                                                             'p_o1_given_a1', 'p_a1', 'p_o1_given_a0'], 
                           var_name='Probabilities', value_name='value')
     data_long['Probabilities'] = data_long['Probabilities'].replace({
     'posterior_a1': 'Posterior for action 1', #general posterior
-    'p_o1_given_a': 'P(o=1|a=1, s)', #phi
+    'p_o1_given_a1': 'P(o=1|a=1, s)', #phi
+    'p_o1_given_a0': 'P(o=1|a=0, s)', #phi
     'p_a1': 'P(a=1|s)', #theta
     #'p_o_given_s': 'P(o|s)' #normalization
     })
 elif task == "Devaluation":
-    data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', 'p_o1_given_a', 'p_a1', #'p_o_given_s', 
-                                                             'p_r_given_a', 'p_r_given_s'], 
+    data_long = data_pos.melt(id_vars=['i', 'type'], value_vars=['posterior_a1', 'p_o1_given_a1', 'p_a1', #'p_o_given_s', 
+                                                             'p_r_given_a', 'p_r_given_s', 'p_o1_given_a0'], 
                           var_name='Probabilities', value_name='value')
     data_long['Probabilities'] = data_long['Probabilities'].replace({
     'posterior_a1': 'Posterior for action 1', #general posterior
-    'p_o1_given_a': 'P(o=1|a=1, s)', #phi
+    'p_o1_given_a1': 'P(o=1|a=1, s)', #phi
+    'p_o1_given_a0': 'P(o=1|a=0, s)', #phi
     'p_a1': 'P(a=1|s)', #theta
     #'p_o_given_s': 'P(o|s)', #normalization
     'p_r_given_a': 'P(r=1|a=1, s)', #reward probability
@@ -60,7 +68,7 @@ fig.suptitle(f'{task.capitalize()} - combined system', fontsize=16, fontweight='
 sns.lineplot(x='i', y='value', hue='Probabilities', style='type', data=data_long, ax=ax1)
 ax1.axvline(x=training, color='red', linestyle='--', label=task.capitalize())
 ax1.set_ylabel('Posterior probability in combined model')
-ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n), transform=ax1.transAxes, verticalalignment='top')
+ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget), transform=ax1.transAxes, verticalalignment='top')
 ax1.set_xlabel('Trials')
 
 plt.tight_layout()
@@ -78,6 +86,8 @@ fixed_p = .5
 training = 20
 n = 100
 trials = training + 500
+p_oa_deg = np.array([0.95, 0.75])
+p_oa = np.array([0.0, 0.75])
 
 if TASK == "deg": deg, dev, rev = True, False, False
 elif TASK == "dev": deg, dev, rev = False, True, False
@@ -92,7 +102,7 @@ curves_a1 = []
 for _ in range(n):
     data = pd.DataFrame(simulate_fast(
      devaluation=dev, degradation=deg, reversal=rev, phi_value=fixed_p, theta_value=fixed_t,
-     training=training, trials=trials, eta_table=eta))
+     training=training, trials=trials, eta_table=eta, p_oa_deg=p_oa_deg, p_oa=p_oa))
     curves_a0.append(data['posterior_a0'].values)
     curves_a1.append(data['posterior_a1'].values)
 mean_curve_a0 = np.mean(curves_a0, axis=0)
@@ -180,13 +190,19 @@ contingencies = [
         'p_oa_deg': np.array([0.55, 0.75]),
         'p_oa': np.array([0.0, 0.75])
     },
+    {
+        'name': 'deltap_0.4',
+        'deltap': 0.4,
+        'p_oa_deg': np.array([0.35, 0.75]),
+        'p_oa': np.array([0.0, 0.75])
+    }
 ]
 #-------
-training = 50
+training = 80
 phi = 0.5
 theta = 0.5
 n = 200
-after_trials = training + 50  #trial after degradation has kicked in
+after_trials = training + 80  #trial after degradation has kicked in
 #-------
 
 results = []
