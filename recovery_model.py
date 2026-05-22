@@ -67,7 +67,6 @@ def loglikelihood_model(vf, vb, theta_value, phi_value, data, paradigm="deg"):
         posterior = posterior_unnorm / posterior_unnorm.sum()
         score = posterior[a]
         
-
         #only consider post-training trials for likelihood!
         if trial.i > trial.training:  
             log_likelihood += np.log(score + 1e-12) 
@@ -105,9 +104,9 @@ def recover_model(data, vf, vb, paradigm="deg", recover_end=20):
 #%%
 #-------
 TASK = "deg" #either "deg"/"dev"/"rev"
-recover_end = 20
+recover_end = 12
 n = 300
-training = 50
+training = 10
 trials_num = training + 150
 phi = .5
 theta = .5
@@ -129,7 +128,8 @@ for true_i, true_name in enumerate(model_names):
             vf=true_params['vf'],
             vb=true_params['vb'],
             phi_value=phi, theta_value=theta,
-            training=training, trials=trials_num
+            training=training, trials=trials_num, 
+            p_oa_deg=np.array([.95, .75]), p_oa=np.array([0, .75])
         ))
         n_post = len(data[data['i'] > data['training']])
 
@@ -163,7 +163,7 @@ for true_i, true_name in enumerate(model_names):
 results_bic = results_bic / n
 results_aic = results_aic / n
 
-#Confusion matrix
+#Confusion matrixx
 import seaborn as sns
 plt.figure(figsize=(6, 5))
 sns.heatmap(results_bic.T,  
@@ -187,7 +187,7 @@ plt.show()
 
 
 # %%
-#Recovering different agents?
+#Recovering different agents? oops thats not model recovery
 #-----
 agents = {
     'GoalDirected': {'theta': 15.0, 'phi': 0.5},   

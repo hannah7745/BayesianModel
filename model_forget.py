@@ -7,6 +7,9 @@
 
 #This is a different model that allows for model comparison 
 
+#I could also leave this in the same overall model... 
+#but seperation makes it easier...hmm? :/
+
 
 import numpy as np
 from collections import deque
