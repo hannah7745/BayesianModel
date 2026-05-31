@@ -67,7 +67,7 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         if degradation:
             if a == 1:
                 o = int(np.random.rand() < p1)
-            else:
+            else: #so this is a==0
                 o = int(np.random.rand() < p0)
 
         if reversal and i > training: 

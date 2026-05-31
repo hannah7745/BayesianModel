@@ -31,7 +31,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
     eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
 
     if forget_window is not None and forget_window > 0:
-        history = deque(maxlen=forget_window)
+        history = deque(maxlen=forget_window) #use a queue
     else:
         history = None
         theta = Dirichlet(theta_prior.copy())
@@ -63,7 +63,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             theta_mean = theta.get_mean_cpd()
             phi_mean = phi.get_mean_cpd()
 
-        eta_mean = eta.get_mean_cpd()  # p(r|o)
+        eta_mean = eta.get_mean_cpd() 
         prior = theta_mean[:, s]
 
         if devaluation:
@@ -71,12 +71,12 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             posterior_unnorm = p_r_given_a * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
         else:
-            likelihood = phi_mean[o_goal, :, s]  # p(o|a,s)
+            likelihood = phi_mean[o_goal, :, s]  
             posterior_unnorm = likelihood * prior
             posterior = posterior_unnorm / posterior_unnorm.sum()
 
         a = np.random.choice([0, 1], p=posterior)
-        o = a
+        o =a
 
         if degradation and i > training:
             p1 = p_oa_deg[1]  # p_o_given_a1_deg

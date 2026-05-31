@@ -7,11 +7,14 @@ import seaborn as sns
 from model_fast import simulate_fast
 from model_forget import simulate_forget
 
+
+
 #%%
 #This is the untangled posterior, p(o|s,a) * p(a|s)/ p(r|s,a) * p(a|s)
 phi = .5
 theta = .5
 n = 300
+
 #-------
 task = "Devaluation" #"Degradation" 
 training = 200
@@ -81,7 +84,7 @@ plt.show()
 TASK = "rev" #options: "deg", "dev", "rev"
 fixed_t = .5 #fixed start
 fixed_p = .5
-training = 20
+training = 50
 n = 100
 trials = training + 500
 p_oa_deg = np.array([0.95, 0.75])
@@ -211,11 +214,12 @@ contingencies = [
     }
 ]
 #-------
-training = 8
+training = 20
 phi = 0.5
 theta = 0.5
 n = 400
 after_trials = training + 80  #trial after degradation has kicked in
+forget = 50
 #-------
 
 results = []
@@ -223,8 +227,8 @@ for cond in contingencies:
     for phase, trial_i in [('training', training), ('degraded', after_trials)]:
         posteriors = []
         for pp in range(n):
-            data_i = simulate_fast(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
-                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'])
+            data_i = simulate_forget(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
+                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget)
             row = next(row for row in data_i if row['i'] == trial_i)
             posteriors.append(row['posterior_a1'])
 
@@ -242,8 +246,10 @@ sns.lineplot(x='contingency', y='posterior_a1', hue='phase',
 ax.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\ntraining=" + str(training), transform=ax.transAxes, verticalalignment='top')
 ax.set_xlabel('Contingency')
 ax.set_ylabel('Posterior probability of action 1')
-ax.set_title('Training vs degraded response across contingencies')
+ax.set_title('Training vs degraded response across contingencies - Forgetting effects')
 plt.show()
+
+
 
 # %%
 #Matching to Greenstreet et al. (2025)
@@ -256,6 +262,7 @@ dev_val = False
 rev_val = False
 phi = 0.5
 theta = 0.5
+forget = 80
 
 systems = [
     ('combined', dict(vf=True, vb=True)),
@@ -266,17 +273,9 @@ systems = [
 data = []
 for label, kwargs in systems:
     for pp in range(n):
-        sim = simulate_fast(
-            degradation=deg_val,
-            devaluation=dev_val,
-            reversal=rev_val,
-            training=training,
-            trials=trials,
-            phi_value=phi,
-            theta_value=theta,
-            vf=kwargs['vf'],
-            vb=kwargs['vb']
-        )
+        sim = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, training=training, 
+                              trials=trials, phi_value=phi, theta_value=theta, vf=kwargs['vf'], vb=kwargs['vb'], 
+                              forget_window=forget)
         df = pd.DataFrame(sim)
         df['pp'] = pp
         df['system'] = label
@@ -285,25 +284,60 @@ for label, kwargs in systems:
 data = pd.concat(data, ignore_index=True)
 
 fig, ax = plt.subplots(figsize=(10, 6))
-sns.lineplot(
-    x='i',
-    y='posterior_a1',
-    hue='system',
-    data=data,
-    estimator='mean',      # average over repetitions         # optional: show variability
-    ax=ax,
-    palette={
-        'combined': 'grey',
-        'vf-only': 'blue',
-        'vb-only': 'red'
-    }
-)
+sns.lineplot(x='i',y='posterior_a1', hue='system', data=data,estimator='mean', ax=ax,
+    palette={'combined': 'grey', 'vf-only': 'blue', 'vb-only': 'red'})
 ax.axvline(training, color='red', linestyle='--', label='Training end')
 ax.set_xlabel('Trial')
 ax.set_ylabel('Posterior probability of action 1')
-ax.set_title('Comparing systems')
+ax.set_title('Comparing systems - Forgetting effects')
 ax.legend(title='System')
 plt.tight_layout()
+plt.show()
+
+# %%
+#Matching to  Tricomi et al. (2009) (and a bit of Balleine and Dickinson (1998))
+#Devaluation: 
+#------
+task = "Devaluation" 
+training_lengths = [25, 75]
+phi = .5
+theta = .5
+n = 200
+#-------
+
+if task =="Degradation": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+    {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+]
+elif task =="Devaluation": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+    {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+]
+
+results = []
+
+for cond in conditions:
+    for training in training_lengths:
+        posteriors = []
+        for pp in range(n):
+            data_i = simulate_fast(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 2,
+                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]))
+            #Find row where i == training + 1
+            for row in data_i:
+                if row['i'] == training + 1:
+                    posteriors.append(row['posterior_a1'])
+                    break
+        avg_posterior = np.mean(posteriors)
+        results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior})
+
+results_df = pd.DataFrame(results)
+
+fig, ax = plt.subplots(figsize=(5, 5))
+sns.lineplot(x='condition', y='posterior_a1', hue='training', data=results_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
+ax.set_xlabel('Trial phase')
+ax.set_ylabel('Posterior probability of action 1/Probability of press')
+ax.set_title(f'{task}: Behavioral results')
 plt.show()
 
 # %%
