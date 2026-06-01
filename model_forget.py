@@ -23,6 +23,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                   eta_table=np.array([[1, 1], [1, 1]], dtype=float),
                   p_oa_deg=np.array([.5, .75]),
                   p_oa=np.array([0, .75]),
+                  deterministic=False,
                   forget_window=None):
 
 
@@ -76,7 +77,15 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             posterior = posterior_unnorm / posterior_unnorm.sum()
 
         a = np.random.choice([0, 1], p=posterior)
-        o =a
+
+        #a-o relation
+        if a == 1:
+            o = int(np.random.rand() < .5)
+        else: #so this is a==0
+            o = 0
+
+        if deterministic:
+            o = a
 
         if degradation and i > training:
             p1 = p_oa_deg[1]  # p_o_given_a1_deg

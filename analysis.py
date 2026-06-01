@@ -131,8 +131,9 @@ plt.show()
 task = "Devaluation" #"Devaluation"
 training_lengths = np.arange(5, 300, 2)
 phi = .5
-theta = 30
+theta = .5
 n = 200
+forget = None
 #-------
 
 if task =="Degradation": conditions = [
@@ -151,11 +152,12 @@ for cond in conditions:
         posteriors = []
         for pp in range(n):
             data_i = simulate_fast(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 2,
-                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]))
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 21,
+                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), 
+                                   deterministic=False)
             #Find the row where i == training + 1
             for row in data_i:
-                if row['i'] == training + 1:
+                if row['i'] == training + 20:
                     posteriors.append(row['posterior_a1'])
                     break
         avg_posterior = np.mean(posteriors)
@@ -163,11 +165,12 @@ for cond in conditions:
 
 results_df = pd.DataFrame(results)
 
-fig, ax = plt.subplots(figsize=(10, 6))
+fig, ax = plt.subplots(figsize=(8, 5))
 sns.lineplot(x='training', y='posterior_a1', hue='condition', data=results_df, ax=ax)
 ax.set_xlabel('Number of trials in training phase')
 ax.set_ylabel('Posterior probability of action 1/Probability of press')
 ax.set_title(f'{task}: Overtraining effects on posterior a1')
+ax.text(0.80, 0.90, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget), transform=ax.transAxes, verticalalignment='top')
 plt.show()
 
 
@@ -295,14 +298,15 @@ plt.tight_layout()
 plt.show()
 
 # %%
-#Matching to  Tricomi et al. (2009) (and a bit of Balleine and Dickinson (1998))
-#Devaluation: 
+#Matching to Tricomi et al. (2009) (and a bit of Balleine and Dickinson (1998))
+
 #------
 task = "Devaluation" 
 training_lengths = [25, 75]
 phi = .5
 theta = .5
-n = 200
+n = 250
+forget = None
 #-------
 
 if task =="Degradation": conditions = [
@@ -320,12 +324,13 @@ for cond in conditions:
     for training in training_lengths:
         posteriors = []
         for pp in range(n):
-            data_i = simulate_fast(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 2,
-                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]))
+            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 61,
+                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                   forget_window=forget)
             #Find row where i == training + 1
             for row in data_i:
-                if row['i'] == training + 1:
+                if row['i'] == training + 60:
                     posteriors.append(row['posterior_a1'])
                     break
         avg_posterior = np.mean(posteriors)
