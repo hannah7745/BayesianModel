@@ -16,9 +16,10 @@ theta = .5
 n = 300
 
 #-------
-task = "Devaluation" #"Degradation" 
-training = 200
-forget = None
+task = "Degradationn" #"Degradation" 
+training = 50
+trials = training + 300
+forget = 25
 p_oa_deg = np.array([0.5, 0.75])
 p_oa = np.array([0.0, 0.75])
 
@@ -27,12 +28,12 @@ elif task == "Degradation": rev_val, deg_val, dev_val = False, True, False
 elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
 data_pos = pd.DataFrame()
 for pp in range(n):
-    data_i = simulate_fast(reversal=rev_val, degradation=deg_val, devaluation=dev_val,
+    data_i = simulate_forget(reversal=rev_val, degradation=deg_val, devaluation=dev_val,
                            training=training,
                            phi_value=phi, 
                            theta_value=theta,
-                           trials=training + 1, 
-                           #forget_window=forget, 
+                           trials=trials, 
+                           forget_window=forget, 
                            p_oa_deg=p_oa_deg, p_oa=p_oa)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
@@ -216,6 +217,9 @@ contingencies = [
         'p_oa': np.array([0.0, 0.75])
     }
 ]
+
+#%%
+#This is just a general overview
 #-------
 training = 20
 phi = 0.5
@@ -250,6 +254,59 @@ ax.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " +
 ax.set_xlabel('Contingency')
 ax.set_ylabel('Posterior probability of action 1')
 ax.set_title('Training vs degraded response across contingencies - Forgetting effects')
+plt.show()
+
+
+#%%
+#This is for comparing OCD with strong/weak habit learner
+#weak habit learner: phi = 0.5, theta = 0.5
+#strong habit learner: phi = 25, theta = 0.5
+#-------
+training = 100
+n = 400
+after_trials = training + 80  #trial after degradation has kicked in
+forget = None
+
+learn_type = {
+    'OCD - strong habit': {'phi': 5, 'theta': 0.5},
+    'CTL - weak habit': {'phi': 5, 'theta': 30}
+}
+#-------
+
+results = []
+for cond in contingencies:
+    for learner_name, par in learn_type.items():
+        phi = par['phi']
+        theta = par['theta']
+        
+        posteriors = []
+        for pp in range(n):
+            data_i = simulate_forget(degradation=True, reversal=False, devaluation=False, training=training, 
+                                     phi_value=phi, theta_value=theta, 
+                                     trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], 
+                                     forget_window=forget)
+            row = next(row for row in data_i if row['i'] == after_trials)
+            posteriors.append(row['posterior_a1'])
+
+        results.append({
+            'contingency': cond['name'],
+            'learner': learner_name,
+            'posterior_a1': np.mean(posteriors)
+        })
+
+results_df = pd.DataFrame(results)
+
+fig, ax = plt.subplots(figsize=(10, 6))
+sns.lineplot(x='contingency', y='posterior_a1', hue='learner',
+             marker='o', data=results_df, ax=ax, palette={'OCD - strong habit': 'red', 'CTL - weak habit': 'blue'})
+o_phi = learn_type['OCD - strong habit']['phi']
+o_theta = learn_type['OCD - strong habit']['theta']
+c_phi = learn_type['CTL - weak habit']['phi']
+c_theta = learn_type['CTL - weak habit']['theta']
+ax.text(0.90, 0.95, f"OCD (strong): Phi = {o_phi}, Theta = {o_theta}\nCTL (weak): Phi = {c_phi}, Theta = {c_theta}\nn = {n}\ntraining={training}\nforget={forget}", transform=ax.transAxes, verticalalignment='top')
+ax.set_xlabel('Contingency')
+ax.set_ylabel('Posterior probability of action 1')
+ax.set_title('OCD (strong habit) vs CTL (weak habit) - Degraded response across contingencies')
 plt.show()
 
 

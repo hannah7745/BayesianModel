@@ -75,7 +75,8 @@ plt.show()
 phi = .5
 theta = .5
 n = 300
-forget = None
+trial_num = 400
+forget = 25 #numbers or None
 degradation_val = True
 devaluation_val = False
 reversal_val = False
@@ -97,7 +98,7 @@ for training in [5, 10, 20, 30, 50, 80]:
             data_i = simulate_forget(degradation=degradation_val, 
                                    devaluation=devaluation_val, 
                                    vf=vf_system, reversal=reversal_val,
-                                   training=training, trials=training+200, 
+                                   training=training, trials=training + trial_num, 
                                    eta_table=eta, phi_value=phi, theta_value=theta, 
                                    p_oa_deg=np.array([.5, .75]),
                                    p_oa=np.array([0, .75]),
@@ -121,7 +122,7 @@ ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
 ax1.set_xlabel('Trials After Training')
 ax1.set_ylabel('Posterior Probability of action 1')
 ax1.legend(title='Training Duration')
-ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, verticalalignment='top')
+ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, verticalalignment='top')
 plt.tight_layout()
 plt.show()
 
