@@ -100,6 +100,7 @@ trials_num = training + 150
 fixed = .5
 use_post = True #this is for looking at the posterior
 start_x0 = None #this is for starting point of optimization
+#------
 
 if TASK == "deg": deg, dev, rev = True, False, False
 elif TASK == "dev": deg, dev, rev = False, True, False

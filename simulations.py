@@ -135,7 +135,7 @@ plt.show()
 #------
 changed_val = 'phi' 
 fixed = .5 #fixed start
-training = 30
+training = 100
 n = 300
 deg = True
 dev = False

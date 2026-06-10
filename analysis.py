@@ -85,9 +85,9 @@ plt.show()
 TASK = "rev" #options: "deg", "dev", "rev"
 fixed_t = .5 #fixed start
 fixed_p = .5
-training = 50
+training = 80
 n = 100
-trials = training + 500
+trials = training + 700
 p_oa_deg = np.array([0.95, 0.75])
 p_oa = np.array([0.0, 0.75])
 #------
@@ -108,6 +108,8 @@ for _ in range(n):
      training=training, trials=trials, eta_table=eta, p_oa_deg=p_oa_deg, p_oa=p_oa))
     curves_a0.append(data['posterior_a0'].values)
     curves_a1.append(data['posterior_a1'].values)
+    #curves_a0.append(data['p_a0'].values)
+    #curves_a1.append(data['p_a1'].values)
 mean_curve_a0 = np.mean(curves_a0, axis=0)
 mean_curve_a1 = np.mean(curves_a1, axis=0)
 ax.plot(mean_curve_a0, label=f'phi={fixed_p}, theta={fixed_t} (a=0)', color='#d6604d')
@@ -123,6 +125,7 @@ plt.show()
 
 # %%
 #Overtraining effects plots, similar to Miller et al. 2019
+#Important: use deterministic=False here to adequately simulate Miller et al. 
 #to adequately plot it, I need: 
 #-combined model
 #-training bins with approx. 5 steps (they have way more trials, but our model is more sensitive)
@@ -130,11 +133,11 @@ plt.show()
 #-once generally for training (so infinite training basically), and once when devaluation after these resepctive timesteps
 #------
 task = "Devaluation" #"Devaluation"
-training_lengths = np.arange(5, 300, 2)
+training_lengths = np.arange(5, 300, 5)
 phi = .5
 theta = .5
 n = 200
-forget = None
+forget = 50
 #-------
 
 if task =="Degradation": conditions = [
@@ -152,13 +155,14 @@ for cond in conditions:
     for training in training_lengths:
         posteriors = []
         for pp in range(n):
-            data_i = simulate_fast(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 21,
+            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 16,
                                    p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), 
-                                   deterministic=False)
+                                   deterministic=False, 
+                                   forget_window=forget)
             #Find the row where i == training + 1
             for row in data_i:
-                if row['i'] == training + 20:
+                if row['i'] == training + 15:
                     posteriors.append(row['posterior_a1'])
                     break
         avg_posterior = np.mean(posteriors)
@@ -259,8 +263,6 @@ plt.show()
 
 #%%
 #This is for comparing OCD with strong/weak habit learner
-#weak habit learner: phi = 0.5, theta = 0.5
-#strong habit learner: phi = 25, theta = 0.5
 #-------
 training = 100
 n = 400
@@ -268,9 +270,13 @@ after_trials = training + 80  #trial after degradation has kicked in
 forget = None
 
 learn_type = {
-    'OCD - strong habit': {'phi': 5, 'theta': 0.5},
-    'CTL - weak habit': {'phi': 5, 'theta': 30}
+ 'OCD - strong habit learner': {'phi': 5, 'theta': 0.5}, 
+ 'CTL - weak habit learner': {'phi': 5, 'theta': 30}
 }
+#learn_type = {
+#    'OCD - rigid habit system': {'phi': 5, 'theta': 30},
+#    'CTL - flexible habit system': {'phi': 5, 'theta': 0.5}
+#}
 #-------
 
 results = []
@@ -296,14 +302,14 @@ for cond in contingencies:
 
 results_df = pd.DataFrame(results)
 
-fig, ax = plt.subplots(figsize=(10, 6))
+fig, ax = plt.subplots(figsize=(8, 6))
 sns.lineplot(x='contingency', y='posterior_a1', hue='learner',
-             marker='o', data=results_df, ax=ax, palette={'OCD - strong habit': 'red', 'CTL - weak habit': 'blue'})
-o_phi = learn_type['OCD - strong habit']['phi']
-o_theta = learn_type['OCD - strong habit']['theta']
-c_phi = learn_type['CTL - weak habit']['phi']
-c_theta = learn_type['CTL - weak habit']['theta']
-ax.text(0.90, 0.95, f"OCD (strong): Phi = {o_phi}, Theta = {o_theta}\nCTL (weak): Phi = {c_phi}, Theta = {c_theta}\nn = {n}\ntraining={training}\nforget={forget}", transform=ax.transAxes, verticalalignment='top')
+             marker='o', data=results_df, ax=ax, palette={'OCD - strong habit learner': 'red', 'CTL - weak habit learner': 'blue'})
+o_phi = learn_type['OCD - strong habit learner']['phi']
+o_theta = learn_type['OCD - strong habit learner']['theta']
+c_phi = learn_type['CTL - weak habit learner']['phi']
+c_theta = learn_type['CTL - weak habit learner']['theta']
+ax.text(0.90, 0.95, f"OCD (rigid): Phi = {o_phi}, Theta = {o_theta}\nCTL (flexible): Phi = {c_phi}, Theta = {c_theta}\nn = {n}\ntraining={training}\nforget={forget}", transform=ax.transAxes, verticalalignment='top')
 ax.set_xlabel('Contingency')
 ax.set_ylabel('Posterior probability of action 1')
 ax.set_title('OCD (strong habit) vs CTL (weak habit) - Degraded response across contingencies')
@@ -359,10 +365,10 @@ plt.show()
 
 #------
 task = "Devaluation" 
-training_lengths = [25, 75]
+training_lengths = [20, 100]
 phi = .5
 theta = .5
-n = 250
+n = 400
 forget = None
 #-------
 
@@ -382,12 +388,12 @@ for cond in conditions:
         posteriors = []
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 61,
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 200,
                                    p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
                                    forget_window=forget)
-            #Find row where i == training + 1
+            #Find row to measure data posterior
             for row in data_i:
-                if row['i'] == training + 60:
+                if row['i'] == training + 20:
                     posteriors.append(row['posterior_a1'])
                     break
         avg_posterior = np.mean(posteriors)
@@ -395,9 +401,11 @@ for cond in conditions:
 
 results_df = pd.DataFrame(results)
 
-fig, ax = plt.subplots(figsize=(5, 5))
+fig, ax = plt.subplots(figsize=(4, 4))
 sns.lineplot(x='condition', y='posterior_a1', hue='training', data=results_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
+sns.scatterplot(x='condition', y='posterior_a1', hue='training', data=results_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
 ax.set_xlabel('Trial phase')
+ax.text(0.35, 0.35, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", transform=ax.transAxes, verticalalignment='top')
 ax.set_ylabel('Posterior probability of action 1/Probability of press')
 ax.set_title(f'{task}: Behavioral results')
 plt.show()
