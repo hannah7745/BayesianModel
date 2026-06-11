@@ -360,9 +360,10 @@ ax.legend(title='System')
 plt.tight_layout()
 plt.show()
 
+
+
 # %%
 #Matching to Tricomi et al. (2009) (and a bit of Balleine and Dickinson (1998))
-
 #------
 task = "Devaluation" 
 training_lengths = [20, 100]
@@ -385,29 +386,133 @@ results = []
 
 for cond in conditions:
     for training in training_lengths:
-        posteriors = []
+        posteriors_a1 = []
+        posteriors_a0 = []
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
                                    training=training, phi_value=phi, theta_value=theta, trials=training + 200,
-                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                   p_oa_deg=np.array([1, 0.0]), p_oa=np.array([0.0, 1]),
                                    forget_window=forget)
             #Find row to measure data posterior
             for row in data_i:
-                if row['i'] == training + 20:
-                    posteriors.append(row['posterior_a1'])
+                if row['i'] == training + 60:
+                    posteriors_a1.append(row['posterior_a1'])
+                    posteriors_a0.append(row['posterior_a0'])
                     break
-        avg_posterior = np.mean(posteriors)
-        results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior})
+        avg_posterior_a1 = np.mean(posteriors_a1)
+        avg_posterior_a0 = np.mean(posteriors_a0)
+        #results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior_a1, 'posterior_a0': avg_posterior_a0})
+        results.append({'condition': cond['name'], 'training': training,
+                        'action': 'devalued (A1)', 'posterior': np.mean(posteriors_a1)})
+        results.append({'condition': cond['name'], 'training': training,
+                        'action': 'valued (A0)', 'posterior': np.mean(posteriors_a0)})
 
 results_df = pd.DataFrame(results)
 
+plot_df = results_df[results_df['action'] == 'devalued (A1)'].copy()
 fig, ax = plt.subplots(figsize=(4, 4))
-sns.lineplot(x='condition', y='posterior_a1', hue='training', data=results_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
-sns.scatterplot(x='condition', y='posterior_a1', hue='training', data=results_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
+sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
+sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
 ax.set_xlabel('Trial phase')
 ax.text(0.35, 0.35, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", transform=ax.transAxes, verticalalignment='top')
 ax.set_ylabel('Posterior probability of action 1/Probability of press')
 ax.set_title(f'{task}: Behavioral results')
 plt.show()
 
+
+#%%
+#Plots with valued condition (which is just a0, so I guess the plot seems unintuitive at first...)
+condition_names = [cond['name'] for cond in conditions]  # ['Training', 'Degradation'] or ['Training', 'Devaluation']
+
+if task == 'Devaluation':
+    action_labels = {'valued (A0)': '\'valued\' a0', 'devalued (A1)': '\'devalued\' a1'}
+elif task == 'Degradation':
+    action_labels = {'valued (A0)': '\'non-degraded\' a0', 'devalued (A1)': '\'degraded\' a1'}
+
+fig, axes = plt.subplots(1, 2, figsize=(7, 4), sharey=True)
+fig.suptitle(f'{task}: Behavioral results', fontsize=13)
+
+colors = {training_lengths[0]: '#661406', training_lengths[1]: '#2a1681'}
+markers = {training_lengths[0]: 'o', training_lengths[1]: 's'}
+
+for ax, cond_name in zip(axes, condition_names):
+    cond_df = results_df[results_df['condition'] == cond_name]
+    for training in training_lengths:
+        tr_df = cond_df[cond_df['training'] == training].set_index('action')
+        y = [tr_df.loc['valued (A0)', 'posterior'],
+             tr_df.loc['devalued (A1)', 'posterior']]
+        ax.plot(list(action_labels.values()), y,
+                color=colors[training], marker=markers[training],
+                label=f'{training}-trial', linewidth=1.5,
+                linestyle='--' if training == training_lengths[0] else '-')
+    ax.set_title(cond_name, fontsize=11)
+    ax.set_xlabel('outcome', fontsize=10)
+    ax.set_xticks(list(action_labels.values()))
+    ax.set_ylim(0, 1)
+
+axes[0].set_ylabel('Posterior probability of press', fontsize=10)
+axes[1].legend(title='training', fontsize=9)
+plt.tight_layout()
+plt.show()
+
+
 # %%
+#These are plots that don't correspond to a specific paper
+#just general plots, maybe a mix of Tricomi and Balleine and Dickinson
+#--------
+task = "Devaluation"
+training_lengths = [20, 100]
+measurement_offsets = [1, 10, 20, 50, 80]
+phi = 0.5
+theta = 0.5
+n = 400
+forget = None
+#--------
+
+if task == "Degradation":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+    ]
+elif task == "Devaluation":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+    ]
+
+results = []
+
+for cond in conditions:
+    for training in training_lengths:
+        posteriors_a1 = {offset: [] for offset in measurement_offsets}
+        posteriors_a0 = {offset: [] for offset in measurement_offsets}
+
+        for pp in range(n):
+            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'], training=training,
+                phi_value=phi, theta_value=theta, trials=training + 200, p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), forget_window=forget)
+            for row in data_i:
+                for offset in measurement_offsets:
+                    if row['i'] == training + offset:
+                        posteriors_a1[offset].append(row['posterior_a1'])
+                        posteriors_a0[offset].append(row['posterior_a0'])
+
+        for offset in measurement_offsets:
+            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'devalued (A1)', 'posterior': np.mean(posteriors_a1[offset])})
+            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'valued (A0)', 'posterior': np.mean(posteriors_a0[offset])})
+
+results_df = pd.DataFrame(results)
+
+plot_df = results_df[results_df['action'] == 'devalued (A1)'].copy()
+fig, ax = plt.subplots(figsize=(5, 4))
+sns.lineplot(x='time', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False)
+sns.scatterplot(x='time', y='posterior', hue='training', data=plot_df, ax=ax, s=100, legend=False)
+ax.set_xlabel('Trial index')
+ax.set_ylabel('Posterior probability of action 1')
+ax.set_title(f'{task}: Behavioral results')
+plt.show()
+
+
+
+# %%
+#Yin and Knowlton (2006), Miller et al. (2019), Balleine and Dickinson (1998)
+#simulating lesions
