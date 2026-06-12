@@ -2,6 +2,7 @@ import numpy as np
 from pgmpy.models import DiscreteBayesianNetwork
 from pgmpy.factors.discrete import TabularCPD
 from pgmpy.inference import BeliefPropagation
+from scipy.stats import entropy
 
 class Dirichlet():
     def __init__(self, init_values):
@@ -105,6 +106,11 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         p_r_given_a = inference.query(['r'], evidence={'a': 1, 's': s}).values[r_goal]
         p_r_given_s = inference.query(['r'], evidence={'s': s}).values[r_goal]
         
+        #Calculate suprise
+        complexity = entropy(posterior, prior)
+        likelihood = phi.get_mean_cpd()[o_goal, :, s]
+        error = -1 * np.sum(posterior * np.log(likelihood))
+        surprise = error + complexity
 
         #Learn
         if vf:
@@ -147,6 +153,9 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
                      'p_o_given_s': p_o_given_s,
                      'p_r_given_a': p_r_given_a,
                      'p_r_given_s': p_r_given_s, 
+                     'complexity': complexity,
+                     'error': error,
+                     'surprise': surprise
                      })
 
     return data 

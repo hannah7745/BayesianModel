@@ -133,11 +133,11 @@ plt.show()
 #-once generally for training (so infinite training basically), and once when devaluation after these resepctive timesteps
 #------
 task = "Devaluation" #"Devaluation"
-training_lengths = np.arange(5, 300, 5)
+training_lengths = np.arange(5, 200, 5)
 phi = .5
 theta = .5
 n = 200
-forget = 50
+forget = 20
 #-------
 
 if task =="Degradation": conditions = [
@@ -403,13 +403,13 @@ for cond in conditions:
         avg_posterior_a0 = np.mean(posteriors_a0)
         #results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior_a1, 'posterior_a0': avg_posterior_a0})
         results.append({'condition': cond['name'], 'training': training,
-                        'action': 'devalued (A1)', 'posterior': np.mean(posteriors_a1)})
+                        'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
         results.append({'condition': cond['name'], 'training': training,
-                        'action': 'valued (A0)', 'posterior': np.mean(posteriors_a0)})
+                        'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
 
 results_df = pd.DataFrame(results)
 
-plot_df = results_df[results_df['action'] == 'devalued (A1)'].copy()
+plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
 fig, ax = plt.subplots(figsize=(4, 4))
 sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
 sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
@@ -425,9 +425,9 @@ plt.show()
 condition_names = [cond['name'] for cond in conditions]  # ['Training', 'Degradation'] or ['Training', 'Devaluation']
 
 if task == 'Devaluation':
-    action_labels = {'valued (A0)': '\'valued\' a0', 'devalued (A1)': '\'devalued\' a1'}
+    action_labels = {'valued (a0)': '\'valued\' a0', 'devalued (a1)': '\'devalued\' a1'}
 elif task == 'Degradation':
-    action_labels = {'valued (A0)': '\'non-degraded\' a0', 'devalued (A1)': '\'degraded\' a1'}
+    action_labels = {'valued (a0)': '\'non-degraded\' a0', 'devalued (a1)': '\'degraded\' a1'}
 
 fig, axes = plt.subplots(1, 2, figsize=(7, 4), sharey=True)
 fig.suptitle(f'{task}: Behavioral results', fontsize=13)
@@ -439,8 +439,8 @@ for ax, cond_name in zip(axes, condition_names):
     cond_df = results_df[results_df['condition'] == cond_name]
     for training in training_lengths:
         tr_df = cond_df[cond_df['training'] == training].set_index('action')
-        y = [tr_df.loc['valued (A0)', 'posterior'],
-             tr_df.loc['devalued (A1)', 'posterior']]
+        y = [tr_df.loc['valued (a0)', 'posterior'],
+             tr_df.loc['devalued (a1)', 'posterior']]
         ax.plot(list(action_labels.values()), y,
                 color=colors[training], marker=markers[training],
                 label=f'{training}-trial', linewidth=1.5,
@@ -497,12 +497,12 @@ for cond in conditions:
                         posteriors_a0[offset].append(row['posterior_a0'])
 
         for offset in measurement_offsets:
-            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'devalued (A1)', 'posterior': np.mean(posteriors_a1[offset])})
-            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'valued (A0)', 'posterior': np.mean(posteriors_a0[offset])})
+            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1[offset])})
+            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0[offset])})
 
 results_df = pd.DataFrame(results)
 
-plot_df = results_df[results_df['action'] == 'devalued (A1)'].copy()
+plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
 fig, ax = plt.subplots(figsize=(5, 4))
 sns.lineplot(x='time', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False)
 sns.scatterplot(x='time', y='posterior', hue='training', data=plot_df, ax=ax, s=100, legend=False)
@@ -516,3 +516,85 @@ plt.show()
 # %%
 #Yin and Knowlton (2006), Miller et al. (2019), Balleine and Dickinson (1998)
 #simulating lesions
+#Lesioning the goal-directed (DMS) or the habit system (DLS)
+#through parameters. vf, vb, theta, phi? 
+#Or change learning via observation rate? 
+
+#Miller et al. (2019)
+#------
+task = "Devaluation"
+trials = 160
+n = 300
+phi = 0.5
+theta = 0.5
+forget = None
+#------
+
+systems = [
+    ('vf-only-lesion GD', dict(vf=True, vb=False)),
+    ('combined-no lesion', dict(vf=True, vb=True)),
+    ('vb-only-lesion H', dict(vf=False, vb=True)),
+]
+
+if task == "Degradation":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+    ]
+elif task == "Devaluation":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+    ]
+
+flags = conditions[1]  
+deg_val = flags['degradation']
+dev_val = flags['devaluation']
+rev_val = flags['reversal']
+
+training_conditions = [
+    ('Limited Training', 20),
+    ('Extensive Training', 120),
+]
+
+data = []
+for training_label, training in training_conditions:
+    for label, kwargs in systems:
+        for pp in range(n):
+            sim = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, training=training, 
+                                  trials=trials, phi_value=phi, theta_value=theta, vf=kwargs['vf'], vb=kwargs['vb'], 
+                                  p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                  forget_window=forget, 
+                                  deterministic=False)
+            df = pd.DataFrame(sim)
+            df['pp'] = pp
+            df['system'] = label
+            df['training_condition'] = training_label
+            df['phase'] = df['i'].apply(lambda x: 'before' if x < training else 'after')
+            data.append(df)
+
+data = pd.concat(data, ignore_index=True)#
+
+#fig, ax = plt.subplots(figsize=(6, 5))
+#sns.barplot(x='system', y='posterior_a1', hue='phase', data=data,
+#            hue_order=['before', 'after'],
+#            palette={'before': '#3A7DBF', 'after': '#E05C3A'},
+#            ax=ax)
+#ax.set_xlabel('System')
+#ax.set_ylabel('Posterior p(a=1)')
+#ax.set_title(f'Lesion Simulation — {task}')
+#ax.legend(title='Phase')
+#plt.tight_layout()
+#plt.show()
+
+g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
+g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase',
+                hue_order=['before', 'after'],
+                palette={'before': '#3A7DBF', 'after': '#E05C3A'})
+g.add_legend(title='Phase')
+g.set_axis_labels('System', 'Posterior p(a=1)')
+g.set_titles(col_template='{col_name}')
+plt.suptitle(f'Lesion Simulation — {task}', y=1.02)
+plt.tight_layout()
+plt.show()
+# %%

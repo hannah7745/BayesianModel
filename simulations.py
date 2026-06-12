@@ -176,7 +176,7 @@ plt.show()
 # %%
 #This was my test to assess whether theta has an effect in the vb-model!
 #keep in mind to add phi.get_mean_cpd() to return in model!
-#Here, I tried to investigate whether theta has a real effect
+#Here, I tried to investigate whether theta has a real effect in vb
 #or if it's merely noise and due to the stochasticity in degradation
 import scipy.stats as stats
 

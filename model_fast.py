@@ -4,6 +4,7 @@
 #For simulating: model_fast
 
 import numpy as np
+from scipy.stats import entropy
 
 class Dirichlet():
     def __init__(self, init_values):
@@ -88,6 +89,7 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         if devaluation and i > training - 1:
             eta.values = eta_table
 
+        #-----measure the performance of the model  
         posterior_a0 = posterior[0]
         posterior_a1 = posterior[1]
 
@@ -100,6 +102,12 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
 
         p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, 1, s])
         p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
+
+        #Calculate suprise
+        complexity = entropy(posterior, prior)
+        likelihood = phi.get_mean_cpd()[o_goal, :, s]
+        error = -1 * np.sum(posterior * np.log(likelihood))
+        surprise = error + complexity
 
         if vf:
             theta.values[a, s] += 1
@@ -123,7 +131,10 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
             'p_o_given_s': p_o_given_s,
             'p_r_given_a': p_r_given_a,
             'p_r_given_s': p_r_given_s,
-            'p_o1_given_a0': p_o1_given_a0
+            'p_o1_given_a0': p_o1_given_a0, 
+            'complexity': complexity,
+            'error': error,
+            'surprise': surprise
         })
 
     return data #, phi.get_mean_cpd()

@@ -13,6 +13,7 @@
 
 import numpy as np
 from collections import deque
+from scipy.stats import entropy
 from model import Dirichlet
 
 
@@ -109,6 +110,8 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         if devaluation and i > training - 1:
             eta.values = eta_table
 
+
+        #-----measure the performance of the model
         posterior_a0 = posterior[0]
         posterior_a1 = posterior[1]
 
@@ -119,6 +122,12 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         p_o_given_s = (phi_mean[o_goal, :, s] @ prior)
         p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, 1, s])
         p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
+
+        #Calculate suprise
+        complexity = entropy(posterior, prior)
+        likelihood = phi.get_mean_cpd()[o_goal, :, s]
+        error = -1 * np.sum(posterior * np.log(likelihood))
+        surprise = error + complexity
 
         if history is None:
             if vf:
@@ -145,6 +154,9 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             'p_o_given_s': p_o_given_s,
             'p_r_given_a': p_r_given_a,
             'p_r_given_s': p_r_given_s,
+            'complexity': complexity,
+            'error': error,
+            'surprise': surprise
         })
 
     return data
