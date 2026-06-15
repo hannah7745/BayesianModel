@@ -107,10 +107,10 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         p_r_given_s = inference.query(['r'], evidence={'s': s}).values[r_goal]
         
         #Calculate suprise
-        complexity = entropy(posterior, prior)
+        cost = entropy(posterior, prior)
         likelihood = phi.get_mean_cpd()[o_goal, :, s]
         error = -1 * np.sum(posterior * np.log(likelihood))
-        surprise = error + complexity
+        surprise = error + cost
 
         #Learn
         if vf:
@@ -153,7 +153,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
                      'p_o_given_s': p_o_given_s,
                      'p_r_given_a': p_r_given_a,
                      'p_r_given_s': p_r_given_s, 
-                     'complexity': complexity,
+                     'cost': cost,
                      'error': error,
                      'surprise': surprise
                      })

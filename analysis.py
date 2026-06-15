@@ -522,13 +522,17 @@ plt.show()
 
 #Miller et al. (2019)
 #------
-task = "Devaluation"
+task = "Degradation"
 trials = 160
 n = 300
 phi = 0.5
 theta = 0.5
-forget = None
+forget = 15
 #------
+training_conditions = [
+    ('Limited Training', 20),
+    ('Extensive Training', 120),
+]
 
 systems = [
     ('vf-only-lesion GD', dict(vf=True, vb=False)),
@@ -552,10 +556,6 @@ deg_val = flags['degradation']
 dev_val = flags['devaluation']
 rev_val = flags['reversal']
 
-training_conditions = [
-    ('Limited Training', 20),
-    ('Extensive Training', 120),
-]
 
 data = []
 for training_label, training in training_conditions:
@@ -571,21 +571,10 @@ for training_label, training in training_conditions:
             df['system'] = label
             df['training_condition'] = training_label
             df['phase'] = df['i'].apply(lambda x: 'before' if x < training else 'after')
+            ###df = df[(df['phase'] == 'before') | (df['i'] < training + 5)]
             data.append(df)
 
-data = pd.concat(data, ignore_index=True)#
-
-#fig, ax = plt.subplots(figsize=(6, 5))
-#sns.barplot(x='system', y='posterior_a1', hue='phase', data=data,
-#            hue_order=['before', 'after'],
-#            palette={'before': '#3A7DBF', 'after': '#E05C3A'},
-#            ax=ax)
-#ax.set_xlabel('System')
-#ax.set_ylabel('Posterior p(a=1)')
-#ax.set_title(f'Lesion Simulation — {task}')
-#ax.legend(title='Phase')
-#plt.tight_layout()
-#plt.show()
+data = pd.concat(data, ignore_index=True)
 
 g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
 g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase',

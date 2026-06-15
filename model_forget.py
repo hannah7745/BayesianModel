@@ -124,10 +124,11 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
 
         #Calculate suprise
-        complexity = entropy(posterior, prior)
+        cost = entropy(posterior, prior)
         likelihood = phi.get_mean_cpd()[o_goal, :, s]
         error = -1 * np.sum(posterior * np.log(likelihood))
-        surprise = error + complexity
+        surprise = error + cost
+
 
         if history is None:
             if vf:
@@ -154,7 +155,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             'p_o_given_s': p_o_given_s,
             'p_r_given_a': p_r_given_a,
             'p_r_given_s': p_r_given_s,
-            'complexity': complexity,
+            'cost': cost,
             'error': error,
             'surprise': surprise
         })

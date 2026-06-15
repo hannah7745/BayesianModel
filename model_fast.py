@@ -104,10 +104,10 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
         p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
 
         #Calculate suprise
-        complexity = entropy(posterior, prior)
+        cost = entropy(posterior, prior)
         likelihood = phi.get_mean_cpd()[o_goal, :, s]
         error = -1 * np.sum(posterior * np.log(likelihood))
-        surprise = error + complexity
+        surprise = error + cost
 
         if vf:
             theta.values[a, s] += 1
@@ -132,7 +132,7 @@ def simulate_fast(vf=True, vb=True, degradation=False, devaluation=False, revers
             'p_r_given_a': p_r_given_a,
             'p_r_given_s': p_r_given_s,
             'p_o1_given_a0': p_o1_given_a0, 
-            'complexity': complexity,
+            'cost': cost,
             'error': error,
             'surprise': surprise
         })
