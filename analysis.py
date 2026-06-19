@@ -34,7 +34,8 @@ for pp in range(n):
                            theta_value=theta,
                            trials=trials, 
                            forget_window=forget, 
-                           p_oa_deg=p_oa_deg, p_oa=p_oa)
+                           p_oa_deg=p_oa_deg, p_oa=p_oa, 
+                           deterministic=True)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
@@ -239,7 +240,7 @@ for cond in contingencies:
         posteriors = []
         for pp in range(n):
             data_i = simulate_forget(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
-                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget)
+                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget, deterministic=True)
             row = next(row for row in data_i if row['i'] == trial_i)
             posteriors.append(row['posterior_a1'])
 
@@ -290,7 +291,7 @@ for cond in contingencies:
             data_i = simulate_forget(degradation=True, reversal=False, devaluation=False, training=training, 
                                      phi_value=phi, theta_value=theta, 
                                      trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], 
-                                     forget_window=forget)
+                                     forget_window=forget, deterministic=True)
             row = next(row for row in data_i if row['i'] == after_trials)
             posteriors.append(row['posterior_a1'])
 
@@ -341,7 +342,7 @@ for label, kwargs in systems:
     for pp in range(n):
         sim = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, training=training, 
                               trials=trials, phi_value=phi, theta_value=theta, vf=kwargs['vf'], vb=kwargs['vb'], 
-                              forget_window=forget)
+                              forget_window=forget, deterministic=True)
         df = pd.DataFrame(sim)
         df['pp'] = pp
         df['system'] = label
@@ -366,7 +367,7 @@ plt.show()
 #Matching to Tricomi et al. (2009) (and a bit of Balleine and Dickinson (1998))
 #------
 task = "Devaluation" 
-training_lengths = [20, 100]
+training_lengths = [20, 180]
 phi = .5
 theta = .5
 n = 400
@@ -391,11 +392,12 @@ for cond in conditions:
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
                                    training=training, phi_value=phi, theta_value=theta, trials=training + 200,
-                                   p_oa_deg=np.array([1, 0.0]), p_oa=np.array([0.0, 1]),
-                                   forget_window=forget)
+                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                   forget_window=forget, 
+                                   deterministic=True)
             #Find row to measure data posterior
             for row in data_i:
-                if row['i'] == training + 60:
+                if row['i'] == training + 10:
                     posteriors_a1.append(row['posterior_a1'])
                     posteriors_a0.append(row['posterior_a0'])
                     break
@@ -489,7 +491,8 @@ for cond in conditions:
 
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'], training=training,
-                phi_value=phi, theta_value=theta, trials=training + 200, p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), forget_window=forget)
+                phi_value=phi, theta_value=theta, trials=training + 200, p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), 
+                forget_window=forget, deterministic=True)
             for row in data_i:
                 for offset in measurement_offsets:
                     if row['i'] == training + offset:
@@ -586,4 +589,76 @@ g.set_titles(col_template='{col_name}')
 plt.suptitle(f'Lesion Simulation — {task}', y=1.02)
 plt.tight_layout()
 plt.show()
+
+
+# %%
+#Something different: Tricomi et al. (2009), but with habitual vs. goaloriented learner instead of extensive and limited training
+
+#------
+task = "Degradation" 
+training = 20
+phi = .5
+theta = .5
+n = 400
+forget = None
+#-------
+learn_type = {
+ 'strong habit learner': {'phi': 2, 'theta': 0.5}, 
+ 'weak habit learner': {'phi': 2, 'theta': 30}
+}
+
+if task =="Degradation": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+    {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+]
+elif task =="Devaluation": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+    {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+]
+
+results = []
+
+for cond in conditions:
+    for learner_name, par in learn_type.items():
+        phi = par['phi']
+        theta = par['theta']
+        posteriors_a1 = []
+        posteriors_a0 = []
+        for pp in range(n):
+            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 200,
+                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                   forget_window=forget,
+                                   deterministic=True)
+            #Find row to measure data posterior
+            for row in data_i:
+                if row['i'] == training + 10:
+                    posteriors_a1.append(row['posterior_a1'])
+                    posteriors_a0.append(row['posterior_a0'])
+                    break
+        avg_posterior_a1 = np.mean(posteriors_a1)
+        avg_posterior_a0 = np.mean(posteriors_a0)
+        results.append({'condition': cond['name'],'learner': learner_name, 'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
+        results.append({'condition': cond['name'], 'learner': learner_name, 'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
+
+results_df = pd.DataFrame(results)
+
+plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
+
+fig, ax = plt.subplots(figsize=(4, 4))
+
+learner_palette = {
+    'strong habit learner': "#043F21",
+    'weak habit learner': "#9E1645"
+}
+
+sns.lineplot(x='condition', y='posterior', hue='learner', data=plot_df, ax=ax, markers=True, dashes=False, palette=learner_palette)
+sns.scatterplot(x='condition', y='posterior', hue='learner', data=plot_df, ax=ax, s=100, palette=learner_palette, legend=False)
+
+ax.set_xlabel('Trial phase')
+ax.text(0.2, 0.2, f"training={training} \nforget={forget}", transform=ax.transAxes, verticalalignment='top')
+ax.set_ylabel('Posterior probability of action 1/Probability of press')
+ax.set_title(f'{task}: Behavioral results')
+plt.show()
+
 # %%

@@ -108,7 +108,10 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         
         #Calculate suprise
         cost = entropy(posterior, prior)
-        likelihood = phi.get_mean_cpd()[o_goal, :, s]
+        if devaluation:
+            likelihood = (eta.get_mean_cpd()[r_goal, :] @ phi.get_mean_cpd()[:, :, s])
+        else: 
+            likelihood = phi.get_mean_cpd()[o_goal, :, s]
         error = -1 * np.sum(posterior * np.log(likelihood))
         surprise = error + cost
 

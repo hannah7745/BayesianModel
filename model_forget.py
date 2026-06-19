@@ -24,7 +24,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                   eta_table=np.array([[1, 1], [1, 1]], dtype=float),
                   p_oa_deg=np.array([.5, .75]),
                   p_oa=np.array([0, .75]),
-                  deterministic=False,
+                  deterministic=True,
                   forget_window=None):
 
 
@@ -125,7 +125,10 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
 
         #Calculate suprise
         cost = entropy(posterior, prior)
-        likelihood = phi.get_mean_cpd()[o_goal, :, s]
+        if devaluation:
+            likelihood = (eta_mean[r_goal, :] @ phi.get_mean_cpd()[:, :, s])
+        else: 
+            likelihood = phi.get_mean_cpd()[o_goal, :, s]
         error = -1 * np.sum(posterior * np.log(likelihood))
         surprise = error + cost
 
