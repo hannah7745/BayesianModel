@@ -40,6 +40,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from model_forget import simulate_forget
+from utils import task_config
 
 
 """
@@ -53,18 +54,17 @@ trials = training + 150
 forget = None
 #------- 
 
-deg_val, dev_val, rev_val = False, False, False
+task_conditions = task_config(task)
+deg = task_conditions["deg"]
+dev = task_conditions["dev"]
+rev = task_conditions["rev"]
+cont_deg = task_conditions["p_oa_deg"]
+cont = task_conditions["p_oa"]
 eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
-if task == 'Degradation' or task == "Omission": deg_val = True
-if task== 'Devaluation': dev_val, eta_val = True, np.array([[1, 1], [1, 1]], dtype=float) #change p(r|o) contingency in devaluation here
-if task == 'Reversal': rev_val = True
-
-if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 data = pd.DataFrame()
 for pp in range(200):
-    data_i = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
+    data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, 
                            eta_table=eta_val, training=training, trials=trials,
                            p_oa_deg=cont_deg, p_oa=cont, 
                            forget_window=forget, deterministic=True)
@@ -73,7 +73,7 @@ for pp in range(200):
     data_i['type'] = 'combined'
     data = pd.concat((data, data_i))
 
-    data_i = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
+    data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, vf=False, 
                       eta_table=eta_val, training=training, trials=trials, forget_window=forget, deterministic=True)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
@@ -126,14 +126,15 @@ forget = None #numbers or None
 vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 #------
 
-deg_val, dev_val, rev_val = False, False, False
-eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
-if task == 'Degradation' or task == "Omission": deg_val = True
-if task== 'Devaluation': dev_val, eta_val = True, np.array([[1, 1], [1, 1]], dtype=float) #change p(r|o) contingency in devaluation here
-if task == 'Reversal': rev_val = True
+task_conditions = task_config(task)
+deg = task_conditions["deg"]
+dev = task_conditions["dev"]
+rev = task_conditions["rev"]
+cont_deg = task_conditions["p_oa_deg"]
+cont = task_conditions["p_oa"]
 
-if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
+
 
 data_training = pd.DataFrame()
 
@@ -142,9 +143,9 @@ else: system = 'value-based'
 
 for training in [5, 10, 20, 50, 80]: 
     for pp in range(n):
-            data_i = simulate_forget(degradation=deg_val, 
-                                   devaluation=dev_val, 
-                                   vf=vf_system, reversal=rev_val,
+            data_i = simulate_forget(degradation=deg, 
+                                   devaluation=dev, 
+                                   vf=vf_system, reversal=rev,
                                    training=training, trials=trials, 
                                    eta_table=eta_val, phi_value=phi, theta_value=theta, 
                                    p_oa_deg=np.array([.75, .5]),
@@ -198,14 +199,14 @@ eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
 #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 #------
 
-deg_val, dev_val, rev_val = False, False, False
+task_conditions = task_config(task)
+deg = task_conditions["deg"]
+dev = task_conditions["dev"]
+rev = task_conditions["rev"]
+cont_deg = task_conditions["p_oa_deg"]
+cont = task_conditions["p_oa"]
 eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
-if task == 'Degradation' or task == "Omission": deg_val = True
-if task== 'Devaluation': dev_val, eta_val = True, np.array([[1, 1], [1, 1]], dtype=float) #change p(r|o) contingency in devaluation here
-if task == 'Reversal': rev_val = True
 
-if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 fig, ax = plt.subplots(figsize=(10, 5))
 
@@ -214,11 +215,11 @@ for val in [0.5, 5.0, 9.0, 15, 30]:
     for _ in range(n):
         if changed_val == 'phi':
             data = pd.DataFrame(simulate_forget(
-             devaluation=dev_val, degradation= deg_val, reversal=rev_val, phi_value=val, theta_value=fixed, 
+             devaluation=dev, degradation= deg, reversal=rev, phi_value=val, theta_value=fixed, 
              training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
         else:
             data = pd.DataFrame(simulate_forget(
-             devaluation=dev_val, degradation=deg_val, reversal=rev_val, phi_value=fixed, theta_value=val, 
+             devaluation=dev, degradation=deg, reversal=rev, phi_value=fixed, theta_value=val, 
              training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
         curves.append(data['posterior_a1'].values)
     mean_curve = np.mean(curves, axis=0)

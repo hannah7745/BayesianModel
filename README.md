@@ -16,6 +16,7 @@ BayesianModel/
 ├── infotheory.py
 ├── recovery.py
 ├── recovery_model.py
+├── utils.py
 ├── analysis/
 │   ├── canonical_results.py
 │   ├── exp_manipulations.py
@@ -31,14 +32,16 @@ Files:
     - Compared to 'model.py', this model is faster, but less detailed. For understanding see file 'model.py', for simulating 'model_forget.py'. Additionally, a forgetting factor is implemented within this model. 
 - 'simulations.py': 
     - Simulations and plots to get an overview of qualitative model behavior when different parameters are varied. These plots have no specific reference to the literature, they just provide a general assessment. See this file for a closer description of the paradigms used. 
-- 'analysis/': 
-    - Folder with files on plots for comparison to literature. Specific papers are mentioned to which our model's behavior can be compared. 
 - 'infotheory.py': 
-    - Assessment and plots of the model's behavior under information theoretical criteria. 
+    - Assessment and plots of the model's behavior under information theoretical criteria.
 - 'recovery.py': 
     - Parameter recovery.
 - 'recovery_model.py': 
     - Model recovery. 
+- 'utils.py':
+    - Helping functions.
+- 'analysis/': 
+    - Folder with files on plots for comparison to literature. Specific papers are mentioned to which our model's behavior can be compared.  
 - 'figures/': 
     - Folder with generated plots. 
 

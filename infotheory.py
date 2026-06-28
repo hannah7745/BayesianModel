@@ -27,6 +27,7 @@ if str(ROOT) not in sys.path:
 
 from model import Dirichlet
 from model_forget import simulate_forget
+from utils import task_config
 
 
 #Vary the values here: 
@@ -41,15 +42,12 @@ forget = None
 eta_vals = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float)) 
 #-------
 
-
-#default values:
-cont_deg, cont_trai  = np.array([0.5, 0]), np.array([0.0, 0.5])
-
-if task == "Degradation": deg, dev, rev, cont_deg, cont_trai  = True, False, False, np.array([0.85, 0.5]), np.array([0.0, 0.5])
-elif task == "Omission": deg, dev, rev, cont_deg, cont_trai  = True, False, False, np.array([0.5, 0]), np.array([0.0, 0.5])
-elif task == "Devaluation": deg, dev, rev = False, True, False
-elif task == "Reversal": deg, dev, rev = False, False, True
-elif task == "No Task": deg, dev, rev = False, False, False
+task_conditions = task_config(task)
+deg = task_conditions["deg"]
+dev = task_conditions["dev"]
+rev = task_conditions["rev"]
+cont_deg = task_conditions["p_oa_deg"]
+cont = task_conditions["p_oa"]
 
 
 data = pd.DataFrame()
@@ -57,7 +55,7 @@ data = pd.DataFrame()
 for pp in range(n):
     data_i = simulate_forget(degradation=deg, reversal=rev, devaluation=dev, training=training,
                     phi_value=phi, theta_value=theta, trials=trials, eta_table=eta_vals,
-                    p_oa_deg=cont_deg, p_oa=cont_deg, 
+                    p_oa_deg=cont_deg, p_oa=cont, 
                     forget_window=forget, 
                     deterministic=True)
     data_i = pd.DataFrame(data_i)

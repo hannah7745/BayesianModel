@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from model_forget import simulate_forget
+from utils import task_config
 
 
 
@@ -47,12 +48,12 @@ trials = training + 700
 forget = None
 #------
 
-cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
-
-if task == "Degradation": deg, dev, rev, cont_deg, cont = True, False, False, np.array([0.85, 0.5]), np.array([0.0, 0.5])
-elif task == "Omission": deg, dev, rev, cont_deg, cont = True, False, False, np.array([0.5, 0.0]), np.array([0.0, 0.5])
-elif task == "Devaluation": deg, dev, rev = False, True, False
-elif task == "Reversal": deg, dev, rev = False, False, True
+task_conditions = task_config(task)
+deg = task_conditions["deg"]
+dev = task_conditions["dev"]
+rev = task_conditions["rev"]
+cont_deg = task_conditions["p_oa_deg"]
+cont = task_conditions["p_oa"]
 
 eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
 #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
