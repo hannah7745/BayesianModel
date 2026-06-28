@@ -1,58 +1,63 @@
-#Information theory analysis functions
-#%%
+"""
+This file analyzis the information theoretical aspect of the model by assessing the KL-divergence as cost, 
+the error and their sum as surprise. 
+
+"""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy.stats import entropy
+import sys
+from pathlib import Path
+
+def find_project_root(start: Path) -> Path:
+    for path in [start, *start.parents]:
+        if (path / "model_forget.py").exists() and (path / "model.py").exists():
+            return path
+    return start
+
+ROOT = find_project_root(Path(__file__).resolve().parent)
+FIGURES_DIR = ROOT / "figures"
+FIGURES_DIR.mkdir(exist_ok=True)
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from model import Dirichlet
-from model_fast import simulate_fast
 from model_forget import simulate_forget
 
 
-#KL(posterior || prior) - the information o holds over a, given s, that is not already contained in the prior p(a|s).
-
-#-----------
-#The KL divergence expresses the amount of information by which the posterior differs 
-#from the prior (in nats).
-#KL divergence captures how much controlled processing is required to override or refine automatic tendencies.
-#It is low when the prior already favors actions that achieve the preferred outcome, 
-#i.e., when automatic tendencies are aligned with the goal. 
-#High when the prior favors actions that are inconsistent with the goal, such that goaldirectedness requires a substantial update of p(A | s) to p(A | s, og).
-#-----------
-
-#-----That's how it's calculated in the model:
-#cost = entropy(posterior, prior)
-#likelihood = phi.get_mean_cpd()[o_goal, :, s]
-#error = -1 * np.sum(posterior * np.log(likelihood))
-#surprise = error + cost
-
-#bayesian surprise, variational free energy
-
-#%%
-#Cost, error and surprise
+#Vary the values here: 
 #-------
-task = "Devaluation"
+task = "Reversal"
 training = 25
-trials = training + 150
+trials = training + 250
 phi = 0.5
 theta = 0.5
 n = 300
-forget = 20
+forget = None
+eta_vals = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float)) 
 #-------
 
-if task == "Degradation": deg, dev, rev = True, False, False
+
+#default values:
+cont_deg, cont_trai  = np.array([0.5, 0]), np.array([0.0, 0.5])
+
+if task == "Degradation": deg, dev, rev, cont_deg, cont_trai  = True, False, False, np.array([0.85, 0.5]), np.array([0.0, 0.5])
+elif task == "Omission": deg, dev, rev, cont_deg, cont_trai  = True, False, False, np.array([0.5, 0]), np.array([0.0, 0.5])
 elif task == "Devaluation": deg, dev, rev = False, True, False
 elif task == "Reversal": deg, dev, rev = False, False, True
-elif task == "No task": deg, dev, rev = False, False, False
+elif task == "No Task": deg, dev, rev = False, False, False
+
 
 data = pd.DataFrame()
 
 for pp in range(n):
     data_i = simulate_forget(degradation=deg, reversal=rev, devaluation=dev, training=training,
-                    phi_value=phi, theta_value=theta, trials=trials, 
-                    p_oa_deg=np.array([0.95, 0.5]), p_oa=np.array([0.0, 0.5]), 
+                    phi_value=phi, theta_value=theta, trials=trials, eta_table=eta_vals,
+                    p_oa_deg=cont_deg, p_oa=cont_deg, 
                     forget_window=forget, 
                     deterministic=True)
     data_i = pd.DataFrame(data_i)
@@ -73,6 +78,8 @@ if task == "Devaluation":
 else:
     axes[0].set_title(r'Cost $D_{KL}[p(a|o, s)||p(a|s)]$')
 axes[0].axvline(training, color='#808080', linestyle='--', label='training end')
+if task == "Degradation":
+    axes[0].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
 axes[0].legend(title=None)
 
 sns.lineplot(
@@ -85,6 +92,8 @@ if task == "Devaluation":
 else:
     axes[1].set_title(r'Error $E_{p(a|o, s)}\log p(o|a, s)$')
 axes[1].axvline(training, color='#808080', linestyle='--', label='training end')
+if task == "Degradation":
+    axes[1].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
 axes[1].legend(title=None)
 
 sns.lineplot(
@@ -97,13 +106,14 @@ if task == "Devaluation":
 else:
     axes[2].set_title(r'Surprise $-\log p(o|s)$')
 axes[2].axvline(training, color='#808080', linestyle='--', label='training end')
+if task == "Degradation":
+    axes[2].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
 axes[2].legend(title=None)
 
 fig.suptitle(f'Information Theory Analysis - ' + f' {task}' '- Forgetting Trial Window: ' f'{forget}', fontsize=16, fontweight='bold')
 
 plt.tight_layout()
+filename = f"info_theory_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
-
-
-# %%

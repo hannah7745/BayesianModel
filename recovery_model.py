@@ -1,24 +1,42 @@
-#Model recovery, see Willson and Collins Paper
+"""
+This is the model recovery using the BIC and/or the AIC. 
 
-#model Mvf: value based system 
-#model Mvb: value based system 
-#model Mcomb: combined system
+Uses the loglikelihood.
+Investigates the models: 
+- Mvf: automatic model, learning only theta
+- Mvb: controlled model, learning only phi
+- Mcomb: combined model
 
-#Wilson and Collins: 
-#Bayes Information Criterion (BIC)
-#Confusion Matrix
 
-#%%
+Go to line 100 for parameters.
+"""
+
+
 from model import Dirichlet
 from scipy.optimize import minimize
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
+import sys
+from pathlib import Path
 
-from model_fast import simulate_fast
+def find_project_root(start: Path) -> Path:
+    for path in [start, *start.parents]:
+        if (path / "model_forget.py").exists() and (path / "model.py").exists():
+            return path
+    return start
 
-#%%
+ROOT = find_project_root(Path(__file__).resolve().parent)
+FIGURES_DIR = ROOT / "figures"
+FIGURES_DIR.mkdir(exist_ok=True)
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from model_forget import simulate_forget
+
+
 models = {'Mvf': {'vf': True, 'vb': False}, 
           'Mvb': {'vf': False, 'vb': True}, 
           'Mcomb': {'vf': True, 'vb': True}}
@@ -29,9 +47,9 @@ def bic(ll, km, t): #ll=loglikelihood, km=number of parameters, t=number of data
     return -2 * ll + km * np.log(t)
 
 def aic(ll, km):
-    return -2 * ll #+ 2 * km  #no log(n) term
+    return -2 * ll + 2 * km  #no log(n) term
 
-def loglikelihood_model(vf, vb, theta_value, phi_value, data, paradigm="deg"):
+def loglikelihood_model(vf, vb, theta_value, phi_value, data, paradigm="No Task"):
 
     theta = Dirichlet(np.full((2, 2), theta_value))
     phi = Dirichlet(np.full((2, 2, 2), phi_value))
@@ -46,28 +64,26 @@ def loglikelihood_model(vf, vb, theta_value, phi_value, data, paradigm="deg"):
         o = trial.o
 
         #this is just for devaluation
-        if trial.i > trial.training + 1 and paradigm == "dev":
+        if trial.i > trial.training + 1 and paradigm == "Devaluation":
             eta = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))
         else:
             eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
 
         p_a_given_s = theta.get_mean_cpd()[:, s]
-            
-        if paradigm == "deg" or paradigm == "rev":
-            p_o_given_a_s = phi.get_mean_cpd()[o, :, s]
-            posterior_unnorm = p_o_given_a_s * p_a_given_s 
         
-        elif paradigm == "dev":
+        if paradigm == "Devaluation":
             #p(r|a,s) = sum_o p(r|o) * p(o|a,s)
             p_r_given_a = eta.get_mean_cpd()[r_goal, :] @ phi.get_mean_cpd()[:, :, s]
             posterior_unnorm = p_r_given_a * p_a_given_s
+        else: 
+            p_o_given_a_s = phi.get_mean_cpd()[o, :, s]
+            posterior_unnorm = p_o_given_a_s * p_a_given_s 
                    
         posterior = posterior_unnorm / posterior_unnorm.sum()
         score = posterior[a]
         
-        #only consider post-training trials for likelihood?
-        if True: #trial.i > trial.training:  
-            log_likelihood += np.log(score + 1e-12) 
+        #Consider all trials for loglikelihood
+        log_likelihood += np.log(score + 1e-12) 
 
         #learning
         if vf:
@@ -78,7 +94,7 @@ def loglikelihood_model(vf, vb, theta_value, phi_value, data, paradigm="deg"):
     return -log_likelihood
 
 
-def recover_model(data, vf, vb, paradigm="deg", recover_end=20):
+def recover_model(data, vf, vb, paradigm="No Task", recover_end=20):
     if vf and vb:
         result = minimize(lambda x: loglikelihood_model(vf, vb, x[0], x[1], data, paradigm=paradigm),
             x0=[0.5, 0.5],
@@ -97,20 +113,29 @@ def recover_model(data, vf, vb, paradigm="deg", recover_end=20):
     return result.fun
 
 
-#%%
+"""
+These are the crucial parameters for model recovery.
+"""
+
 #-------
-TASK = "dev" #either "deg"/"dev"/"rev"
-recover_end = 12
+task = "Devaluation" #either "Degradation", "Omission", "Devaluation", "Reversal" or "No Task"
+recover_end = 6
 n = 250
 training = 40
 trials_num = training + 150
 phi = .5
 theta = .5
+forget = None
 #-------
 
-if TASK == "deg": deg, dev, rev = True, False, False
-elif TASK == "dev": deg, dev, rev = False, True, False
-elif TASK == "rev": deg, dev, rev = False, False, True
+if task == "No Task": rev_val, deg_val, dev_val = False, False, False
+elif task == "Reversal": rev_val, deg_val, dev_val = True, False, False
+elif task == "Degradation" or task == "Omission": rev_val, deg_val, dev_val = False, True, False
+elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+
 
 results_bic = np.zeros((3, 3))  
 results_aic = np.zeros((3, 3))  
@@ -121,13 +146,13 @@ results_bic_detailed = []
 for true_i, true_name in enumerate(model_names):
     true_params = models[true_name]
     for sim_i in range(n):
-        data = pd.DataFrame(simulate_fast(
-            degradation=deg, devaluation=dev, reversal=rev,
+        data = pd.DataFrame(simulate_forget(
+            degradation=deg_val, devaluation=dev_val, reversal=rev_val,
             vf=true_params['vf'],
             vb=true_params['vb'],
             phi_value=phi, theta_value=theta,
             training=training, trials=trials_num,
-            p_oa_deg=np.array([.95, .7]), p_oa=np.array([0, .7])
+            p_oa_deg=cont_deg, p_oa=cont, forget_window=forget, deterministic=True
         ))
         n_post = len(data)
 
@@ -138,7 +163,7 @@ for true_i, true_name in enumerate(model_names):
         for fit_name in model_names:
             fit_params = models[fit_name]
             negll = recover_model(data, fit_params['vf'], fit_params['vb'],
-                                   recover_end=recover_end, paradigm=TASK)
+                                   recover_end=recover_end, paradigm=task)
             ll = -negll
             bic_val = bic(ll, km[fit_name], n_post)
             aic_val = aic(ll, km[fit_name])
@@ -170,7 +195,9 @@ sns.heatmap(results_bic.T,
             cmap='Blues', vmin=0, vmax=1, cbar_kws={'label': 'Proportion of simulations'})
 plt.xlabel('True model')
 plt.ylabel('Recovered model')
-plt.title(f'Model recovery confusion matrix bic - {TASK} (training={training})')
+plt.title(f'Model recovery confusion matrix bic - {task} (training={training})')
+filename = f"recovery_model_bic_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
 plt.figure(figsize=(6, 5))
@@ -180,6 +207,8 @@ sns.heatmap(results_aic.T,
             cmap='Blues', vmin=0, vmax=1, cbar_kws={'label': 'Proportion of simulations'})
 plt.xlabel('True model')
 plt.ylabel('Recovered model')
-plt.title(f'Model recovery confusion matrix aic - {TASK} (training={training})')
+plt.title(f'Model recovery confusion matrix aic - {task} (training={training})')
+filename = f"recovery_model_aic_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 

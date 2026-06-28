@@ -1,13 +1,44 @@
-Bayesian inference model for my bachelor thesis
+## Generative Bayesian Action Inference Model
+
+This repository is intended to accompany a bachelor thesis, and contains the implementation of the model, together with the simulation scripts to reproduce the reported results.
+
+- Project overview: examination of the model's performance in classical instrumental learning tasks, including reversal learning, contingency degradation, and outcome devaluation. Includes: simulation scripts, literature-based analyses, parameter/model recovery. See the respective files for more detailed descriptions. 
+
+- General note on both the 'model.py' and 'model_forget.py' files: Both files use the same internal core model structure, they are kept as different versions to allow for easier understanding.
+
+### Repository structure
+
+```text
+BayesianModel/
+├── model.py
+├── model_forget.py
+├── simulations.py
+├── infotheory.py
+├── recovery.py
+├── recovery_model.py
+├── analysis/
+│   ├── canonical_results.py
+│   ├── exp_manipulations.py
+│   ├── degradation.py
+│   └── supplementary.py
+└── figures/
+```
 
 Files:
-"model": Detailed code for Bayesian action inference model.
-"model_fast": The same model as in "model" - faster, but less detailed. For understanding see file "model", for simulating use "model_fast".
-"model_forget": Forgetting factor within the model. 
-(Note: All "model_" files use the same internal model structure, they are kept as different versions to allow for easier separation and understanding.)
-"simulations": Simulation and plots of parameters phi, theta and training durations.
-"analysis": Plots for comparison to literature.
-"expdata": Loading files of experimental data.
-"recovery": Parameter recovery.
-"recovery_model": Model recovery.
+- 'model.py': 
+    - Implementation of the Bayesian action inference model. Includes a detailed description of the relevant parameters and the decision-making process of the model.
+- 'model_forget.py': 
+    - Compared to 'model.py', this model is faster, but less detailed. For understanding see file 'model.py', for simulating 'model_forget.py'. Additionally, a forgetting factor is implemented within this model. 
+- 'simulations.py': 
+    - Simulations and plots to get an overview of qualitative model behavior when different parameters are varied. These plots have no specific reference to the literature, they just provide a general assessment. See this file for a closer description of the paradigms used. 
+- 'analysis/': 
+    - Folder with files on plots for comparison to literature. Specific papers are mentioned to which our model's behavior can be compared. 
+- 'infotheory.py': 
+    - Assessment and plots of the model's behavior under information theoretical criteria. 
+- 'recovery.py': 
+    - Parameter recovery.
+- 'recovery_model.py': 
+    - Model recovery. 
+- 'figures/': 
+    - Folder with generated plots. 
 

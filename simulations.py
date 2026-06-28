@@ -1,49 +1,87 @@
-# %%
+"""
+Simulations and plots to get an overview of qualitative model behavior when different parameters are varied. 
+These plots have no specific reference to the literature, they just provide a general assessment. 
+
+The tasks that are used to assess the model's behavior:
+- Reversal learning: The deterministic outcome between a-o (a1->o1, a0->o0) is reversed after training (a1->o0, a0->o1).
+- Contingency degradation: The contingency p(o|a) is set in training to a1->o1 in 50% of times, for instance, 
+    while a0->o0 with 100% (this is determined by parameter "p_oa" in the function simulate()). 
+    Post-degradation, a1->o1 stays at 50%, while a0->o1 increases, for instance to 75% (can be varied with parameter "p_oa_deg")
+    In other words: the other action now also leads to the desired outcome, in some cases with a higher probability than the previously learned action.
+- Omission contingency: A form of contingency degradation, less extreme than reversal learning. 
+    Here, action a1 leads to outcome o1 in 50% of times, and a0 to o0 in 100%. After training, this is switched, 
+    thus: a1 to o0 in 100% and a0 to o1 in 50% of the times.
+- Outcome devaluation: The previously learned contingency between o-r is disrupted. 
+    An outcome (in this case, o_goal=1) is made either neutral (satiety) or unappealing (aversion).
+    For satiety, change p(r|o) (eta) to: np.array([[1, 1], [1, 1]], dtype=float).
+    For aversion, change p(r|o) (eta) to: np.array([[1, 99], [99, 1]], dtype=float).
+
+The goal-outcome is always set to o=1, aswell as the goal-reward to r_goal=1.
+"""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+import sys
+from pathlib import Path
 
-#from model import simulate
-from model_fast import simulate_fast
+def find_project_root(start: Path) -> Path:
+    for path in [start, *start.parents]:
+        if (path / "model_forget.py").exists() and (path / "model.py").exists():
+            return path
+    return start
+
+ROOT = find_project_root(Path(__file__).resolve().parent)
+FIGURES_DIR = ROOT / "figures"
+FIGURES_DIR.mkdir(exist_ok=True)
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from model_forget import simulate_forget
 
 
-# %%
-#This is a more detailed simulation in order to look at:
-#-the posterior
-#-the actual action and the actual outcome
-paradim = 'Degradation'
+"""
+This is a more detailed simulation in order to inspect the posterior and the actual action and outcome executed.
+"""
+
+#-------
+task = 'Degradation' #either "Degradation", "Omission", "Devaluation" or "Reversal"
 training = 50
+trials = training + 150
+forget = None
+#------- 
 
 deg_val, dev_val, rev_val = False, False, False
-eta_val = np.array([[1, 1], [1, 1]], dtype=float) 
-if paradim == 'Degradation': 
-    deg_val = True
-if paradim == 'Devaluation': 
-    dev_val = True
-    eta_val = np.array([[1, 1], [1, 1]], dtype=float)
-if paradim == 'Reversal': 
-    rev_val = True
+eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
+if task == 'Degradation' or task == "Omission": deg_val = True
+if task== 'Devaluation': dev_val, eta_val = True, np.array([[1, 1], [1, 1]], dtype=float) #change p(r|o) contingency in devaluation here
+if task == 'Reversal': rev_val = True
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 data = pd.DataFrame()
 for pp in range(200):
-    data_i = simulate_fast(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
-                           eta_table=eta_val, training=training, trials=training+150)
+    data_i = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, 
+                           eta_table=eta_val, training=training, trials=trials,
+                           p_oa_deg=cont_deg, p_oa=cont, 
+                           forget_window=forget, deterministic=True)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
     data = pd.concat((data, data_i))
 
-    data_i = simulate_fast(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
-                      eta_table=eta_val, training=training, trials=training+150)
+    data_i = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, vf=False, 
+                      eta_table=eta_val, training=training, trials=trials, forget_window=forget, deterministic=True)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'value-based'
     data = pd.concat((data, data_i))
 
 fig, (ax1, ax2, ax3) = plt.subplots(3, 1, sharex=True, figsize=(10, 8))
-fig.suptitle(paradim, fontsize=16, fontweight='bold')
+fig.suptitle(task, fontsize=16, fontweight='bold')
 
 #Posterior curves
 #change y to posterior_a0 to see other action!
@@ -65,43 +103,52 @@ ax3.set_xlabel('Trial')
 ax3.set_ylabel('Proportion of outcome')
 ax3.legend()
 plt.tight_layout()
+filename = f"simulations_detailed_posterior_{task}_training_{training}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
 
 
 # %%
-#Simulation across training durations
+"""
+This simulates the model with different training durations (pre-task) and plots the data starting from post-task.
+
+The effect of learning and adapation can be seen in the different curves.
+"""
+
 #------
+task = "Devaluation" #either "Degradation", "Omission", "Devaluation" or "Reversal"
 phi = .5
 theta = .5
 n = 300
-trial_num = 400
-forget = 25 #numbers or None
-degradation_val = True
-devaluation_val = False
-reversal_val = False
+trials = 400
+forget = None #numbers or None
 vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
-eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
-#eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 #------
+
+deg_val, dev_val, rev_val = False, False, False
+eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
+if task == 'Degradation' or task == "Omission": deg_val = True
+if task== 'Devaluation': dev_val, eta_val = True, np.array([[1, 1], [1, 1]], dtype=float) #change p(r|o) contingency in devaluation here
+if task == 'Reversal': rev_val = True
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 data_training = pd.DataFrame()
 
-if degradation_val: paradigm = 'degradation'
-if devaluation_val: paradigm = 'devaluation'
-if reversal_val: paradigm = 'reversal'
 if vf_system: system = 'combined'
 else: system = 'value-based'
 
-for training in [5, 10, 20, 30, 50, 80]: 
+for training in [5, 10, 20, 50, 80]: 
     for pp in range(n):
-            data_i = simulate_forget(degradation=degradation_val, 
-                                   devaluation=devaluation_val, 
-                                   vf=vf_system, reversal=reversal_val,
-                                   training=training, trials=training + trial_num, 
-                                   eta_table=eta, phi_value=phi, theta_value=theta, 
-                                   p_oa_deg=np.array([.5, .75]),
-                                   p_oa=np.array([0, .75]),
+            data_i = simulate_forget(degradation=deg_val, 
+                                   devaluation=dev_val, 
+                                   vf=vf_system, reversal=rev_val,
+                                   training=training, trials=trials, 
+                                   eta_table=eta_val, phi_value=phi, theta_value=theta, 
+                                   p_oa_deg=np.array([.75, .5]),
+                                   p_oa=np.array([0, .5]),
                                    forget_window=forget)
             data_i = pd.DataFrame(data_i)
             data_i['pp'] = pp
@@ -115,46 +162,64 @@ data_training_post = data_training[data_training['i'] > data_training['training'
 data_training_post['relative_time'] = data_training_post['i'] - data_training_post['training']
 
 fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
-fig.suptitle(f'{paradigm.capitalize()}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
+fig.suptitle(f'{task}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
 #sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
 sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', ax=ax1)
 ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
 ax1.set_xlabel('Trials After Training')
 ax1.set_ylabel('Posterior Probability of action 1')
 ax1.legend(title='Training Duration')
-ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, verticalalignment='top')
+ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
 plt.tight_layout()
+filename = f"simulations_training_durations_{task}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
 
 
 
 # %% 
-#Simulations across theta or phi
+"""
+This simulates the model with different phis (likelihood inertia) or thetas (prior inertia) 
+(pre-task) and plots the data starting from post-task.
+
+The effect of learning and adapation can be seen in the different curves.
+"""
 
 #------
-changed_val = 'phi' 
-fixed = .5 #fixed start
+changed_val = 'phi' #change the value here that should be iterated
+fixed = .5 #fixed start of other parameter that is not changed
+task = "Devaluation" #either "Degradation", "Omission", "Devaluation" or "Reversal"
 training = 100
+trials = training + 100
 n = 300
-deg = True
-dev = False
+forget = None
 eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
 #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
-fig, ax = plt.subplots(figsize=(10, 5))
 #------
+
+deg_val, dev_val, rev_val = False, False, False
+eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
+if task == 'Degradation' or task == "Omission": deg_val = True
+if task== 'Devaluation': dev_val, eta_val = True, np.array([[1, 1], [1, 1]], dtype=float) #change p(r|o) contingency in devaluation here
+if task == 'Reversal': rev_val = True
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+
+fig, ax = plt.subplots(figsize=(10, 5))
 
 for val in [0.5, 5.0, 9.0, 15, 30]:
     curves = []
     for _ in range(n):
         if changed_val == 'phi':
-            data = pd.DataFrame(simulate_fast(
-             devaluation=dev, degradation= deg, phi_value=val, theta_value=fixed, 
-             training=training, eta_table=eta))
+            data = pd.DataFrame(simulate_forget(
+             devaluation=dev_val, degradation= deg_val, reversal=rev_val, phi_value=val, theta_value=fixed, 
+             training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
         else:
-            data = pd.DataFrame(simulate_fast(
-             devaluation=dev, degradation=deg, phi_value=fixed, theta_value=val, 
-             training=training, eta_table=eta))
+            data = pd.DataFrame(simulate_forget(
+             devaluation=dev_val, degradation=deg_val, reversal=rev_val, phi_value=fixed, theta_value=val, 
+             training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
         curves.append(data['posterior_a1'].values)
     mean_curve = np.mean(curves, axis=0)
     if changed_val == 'phi': ax.plot(mean_curve, label=f'phi={val}')
@@ -163,42 +228,12 @@ for val in [0.5, 5.0, 9.0, 15, 30]:
 ax.axvline(training, color='r', linestyle='--', label='training end')
 ax.set_xlabel('Trial')
 ax.set_ylabel('Mean posterior a=1')
-if deg:
-    if changed_val == 'phi': ax.set_title(f'Degradation: Mean learning curves of phi (n={n}) - combined')
-    if changed_val == 'theta': ax.set_title(f'Degradation: Mean learning curves of theta (n={n}) - combined')
-elif dev:
-    if changed_val == 'phi': ax.set_title(f'Devaluation: Mean learning curves of phi (n={n}) - combined')
-    if changed_val == 'theta': ax.set_title(f'Devaluation: Mean learning curves of theta (n={n}) - combined')
+if changed_val == 'phi': ax.set_title(f'{task}: Mean learning curves of phi (n={n}) - combined')
+elif changed_val == 'theta': ax.set_title(f'{task}: Mean learning curves of theta (n={n}) - combined')
 ax.legend()
+filename = f"simulations_diff_phi_theta_{task}_training_{training}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
-
-# %%
-#This was my test to assess whether theta has an effect in the vb-model!
-#keep in mind to add phi.get_mean_cpd() to return in model!
-#Here, I tried to investigate whether theta has a real effect in vb
-#or if it's merely noise and due to the stochasticity in degradation
-import scipy.stats as stats
-
-n = 80
-theta_05_vals = []
-theta_10_vals = []
-
-for _ in range(n):
-    data1, phi1 = simulate_fast(degradation=True, vf=False, vb=True,
-                           phi_value=0.5, theta_value=0.5,
-                           training=50, trials=250)
-    data2, phi2 = simulate_fast(degradation=True, vf=False, vb=True,
-                           phi_value=0.5, theta_value=10,
-                           training=50, trials=250)
-                            # o  a  s
-    theta_05_vals.append(phi1[1, 1, 0])
-    theta_10_vals.append(phi2[1, 1, 0])
-
-print(f"theta=0.5: mean={np.mean(theta_05_vals):.4f}, std={np.std(theta_05_vals):.4f}")
-print(f"theta=10:  mean={np.mean(theta_10_vals):.4f}, std={np.std(theta_10_vals):.4f}")
-
-t, p = stats.ttest_ind(theta_05_vals, theta_10_vals)
-print(f"t={t:.3f}, p={p:.3f}")
 
 

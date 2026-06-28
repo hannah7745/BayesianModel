@@ -1,3 +1,30 @@
+"""
+The core structure of the model is introduced here. 
+ 
+Decision-making corresponds to inferring an action 'a' that most likely produces the desired 
+outcome 'o_goal' given a state 's'.
+
+Here, the model combines the prior p(a|s) with the likelihood p(o|a,s) to learn by inferring a 
+posterior p(a|s, o). 
+The prior can be understood as stimulus-conditioned over actions as automatic processing (see also vf),
+while the process of inverting the likelihood in the inference process to reach a desired outcome 
+can be understood as controlled processing (see also vb).
+
+Conditional probabilities are learned through the following parameters:
+The prior through theta, the likelihood through phi and 
+the outcome-reward contingency p(r|o) by eta. 
+
+The current implementation assumes a definite state, thus s is set to s=0.
+The posterior is calculated based on the evidence of s and o in degradation and reversal,
+and based on s and r in devaluation. 
+
+There are three factors that influence the habitual strength of the model. 
+1. Overtraining: Change this by adjusting the parameter "training". With more training trials, more evidence accumulates and strengthens the prior in its rigidity. 
+2. Learning inertia: The predefined rigidity with which new information is integrated. Described through theta and/or phi, 
+    which get initialized through a Dirichlet distribution. 
+3. Forgetting: see "model_forget.py" for a detailed description.
+"""
+
 import numpy as np
 from pgmpy.models import DiscreteBayesianNetwork
 from pgmpy.factors.discrete import TabularCPD
@@ -9,14 +36,16 @@ class Dirichlet():
         self.values = init_values
 
     def infer(self, observations):
-        self.values += observations  #this is the very basic update function to get the posterior
+        self.values += observations  #basic update function
 
     def get_mean_cpd(self):
         return self.values / self.values.sum(axis=0)
 
+#Only necessary for binary s:
 #                  s =   0  0    1  1  
 #                  a =   0  1    0  1  
-gen_process = np.array([[1, 0], [0, 1]])   #only necessary for binary s
+gen_process = np.array([[1, 0], [0, 1]])    
+
 
 def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=False,
              trials=300, training=100,
@@ -24,8 +53,8 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
              theta_value=.5,                                     
              eta_table=np.array([[1, 1], [1, 1]], dtype=float), 
              p_oa_deg=np.array([.5, .75]), 
-             p_oa=np.array([0, .75])
-             ):                                                  
+             p_oa=np.array([0, .75]), 
+             deterministic=True):                                                 
 
     #Dependencies
     model = DiscreteBayesianNetwork([
@@ -36,12 +65,12 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
     ])
     #Define priors and CPDs
     cpd_s = TabularCPD('s', 2, [[1], [0.]])  #defines p(s) - this will become necessary for binary s
-    theta = Dirichlet(np.full((2, 2), theta_value, dtype=float))  #np.ones((2, 2)) / 2
+    theta = Dirichlet(np.full((2, 2), theta_value, dtype=float))  
     cpd_a = TabularCPD('a', 2, evidence=['s'], evidence_card=[2],
-                       values=theta.get_mean_cpd())  # defines p(a | s)
+                       values=theta.get_mean_cpd())  #defines p(a | s)
     phi = Dirichlet(np.full((2, 2, 2), phi_value, dtype=float))  
     cpd_o = TabularCPD('o', 2, evidence=['a', 's'], evidence_card=[2, 2],
-                        values=phi.get_mean_cpd().reshape(2, -1))  # defines p(o | a, s)
+                        values=phi.get_mean_cpd().reshape(2, -1))  #defines p(o | a, s)
     eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float)) #this will be adjusted in devaluation
     cpd_r = TabularCPD('r', 2, evidence=['o'], evidence_card=[2],
                         values=eta.get_mean_cpd())  #defines p(r | o)
@@ -58,27 +87,36 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         o_goal = 1 #fixed
         r_goal = 1 #fixed
         prior = inference.query(['a'], evidence={'s': s}).values
-        if degradation or reversal: 
-            posterior = inference.query(['a'], evidence={'s': s, 'o': o_goal}).values
         if devaluation:
             posterior = inference.query(['a'], evidence={'s': s, 'r': r_goal}).values
         else: posterior = inference.query(['a'], evidence={'s': s, 'o': o_goal}).values
-        a = np.random.choice([0, 1], p=posterior)
-        o = a 
 
-        #---degradation
+        a = np.random.choice([0, 1], p=posterior) #a is chosen based on the posterior
+        
+        #a-o relation when not deterministic
+        if not deterministic:
+            if a == 1:
+                o = int(np.random.rand() < .5)
+            else: #this is a==0
+                o = 0
+
+        if deterministic:
+            o = a
+
+
+        #---contingencies in degradation
         if degradation and i > training:
-            p1 = p_oa_deg[1] #p_o_given_a1_deg
-            p0 = p_oa_deg[0] #p_o_given_a0_deg
+            p1 = p_oa_deg[1] #p(o|a=1, s) in degradation
+            p0 = p_oa_deg[0] #p(o|a=0, s) in degradation
         else:
-            p1 = p_oa[1] #p_o_given_a1
-            p0 = p_oa[0] #p_o_given_a0
+            p1 = p_oa[1] #p(o|a=1, s)
+            p0 = p_oa[0] #p(o|a=0, s)
 
         if degradation:
             if a == 1:
                 o = int(np.random.rand() < p1)
             else:
-                o = int(np.random.rand() < p0) # if a=0, in training always o=0 
+                o = int(np.random.rand() < p0) #a=0, in training always o=0 
 
         #---reversal
         if reversal and i > training: 
@@ -90,7 +128,6 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
         #---in devaluation, we change p(r|o) after learning
         if devaluation and i > training - 1: 
             eta.values = eta_table
-
 
         #-----measure the performance of the model
         posterior_a0 = posterior[0]
@@ -139,7 +176,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
                             values=eta.get_mean_cpd())
         model.add_cpds(cpd_r)
 
-        #Save data
+        #Save
         data.append({'i': i, 
                      's': s,
                      'a': a,

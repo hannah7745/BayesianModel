@@ -1,15 +1,15 @@
-#Implementation of a "forgetting" model
-#Here, after approx. x trials, the model forgets all previously learned matrices/+1 of phi/theta 
-#interval [t, t+x] is the period used as learned evidence
-#t-1 is forgotten
-#this only starts after enough trials have accumulated, 
-#so after x trials, the model starts forgetting the first trial, after x+1 trials, it starts forgetting the second trial, etc.
+"""
+Implementation of a "forgetting" model.
 
-#This is a different model that allows for model comparison 
+This model is similar to model.py, but its mechanism is more efficient and faster. 
+(It directly uses the mathematical properties of the Dirichlet distribution to update the parameters, instead of using inference.query() for each trial.)
 
-#I could also leave this in the same overall model... 
-#but seperation makes it easier...hmm? :/
+Here, after |forget_window|=x trials, the model forgets all previously learned matrices of phi/theta.
+Interval [t, t+x] is the period used as learned evidence. 
 
+forget_window is either None (no forgetting) or an integer (the number of trials to remember).
+
+"""
 
 import numpy as np
 from collections import deque
@@ -32,8 +32,9 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
     phi_prior = np.full((2, 2, 2), phi_value, dtype=float)
     eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
 
+    #This implements the forgetting mechanism. 
     if forget_window is not None and forget_window > 0:
-        history = deque(maxlen=forget_window) #use a queue
+        history = deque(maxlen=forget_window) #use a queue for the trials that have to be considered
     else:
         history = None
         theta = Dirichlet(theta_prior.copy())
@@ -68,6 +69,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         eta_mean = eta.get_mean_cpd() 
         prior = theta_mean[:, s]
 
+        #calculation of posterior through likelihood and prior
         if devaluation:
             p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, :, s])
             posterior_unnorm = p_r_given_a * prior
@@ -82,7 +84,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         #a-o relation
         if a == 1:
             o = int(np.random.rand() < .5)
-        else: #so this is a==0
+        else: #this is a==0
             o = 0
 
         if deterministic:
@@ -140,6 +142,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                 phi.values[o, a, s] += 1
         else:
             history.append((s, a, o))
+
 
         data.append({
             'i': i,

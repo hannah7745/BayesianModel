@@ -1,4 +1,13 @@
-#%%
+"""
+This file utilizies plot-designs and modeling ideas from the literature on contingency degradation and outcome devaluation
+to investigate the qualitative behavior of our model. 
+
+The corresponding papers are mentioned before each plot, where necessary parameters can also be adjusted.
+
+Note: This file uses the Jupyter Extension, which applies the cell-format. To deactivate, just remove the "#%%" in front of every plot.
+
+"""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -8,20 +17,27 @@ from model_fast import simulate_fast
 from model_forget import simulate_forget
 
 
-
 #%%
-#This is the untangled posterior, p(o|s,a) * p(a|s)/ p(r|s,a) * p(a|s)
+"""
+Reference: no specific reference. 
+This plot generates an untangled posterior to see the interactions between likelihood and prior.
+
+In degradation: p(o|s,a) * p(a|s)
+In devaluation: p(r|s,a) * p(a|s)
+"""
+
+#-------
+task = "Degradation" #either "Degradation", "Devaluation" or "Reversal"
+training = 50
+trials = training + 300
 phi = .5
 theta = .5
 n = 300
-
+forget = 25 #Integer or None
+#                    a=0  a=1
+p_oa_deg = np.array([0.5, 0.75]) #define contingencies after degradation here
+p_oa = np.array([0.0, 0.75]) #define contingencies in training here
 #-------
-task = "Degradationn" #"Degradation" 
-training = 50
-trials = training + 300
-forget = 25
-p_oa_deg = np.array([0.5, 0.75])
-p_oa = np.array([0.0, 0.75])
 
 if task == "Reversal": rev_val, deg_val, dev_val = True, False, False
 elif task == "Degradation": rev_val, deg_val, dev_val = False, True, False
@@ -29,13 +45,8 @@ elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
 data_pos = pd.DataFrame()
 for pp in range(n):
     data_i = simulate_forget(reversal=rev_val, degradation=deg_val, devaluation=dev_val,
-                           training=training,
-                           phi_value=phi, 
-                           theta_value=theta,
-                           trials=trials, 
-                           forget_window=forget, 
-                           p_oa_deg=p_oa_deg, p_oa=p_oa, 
-                           deterministic=True)
+                           training=training, phi_value=phi, theta_value=theta, trials=trials, forget_window=forget, 
+                           p_oa_deg=p_oa_deg, p_oa=p_oa, deterministic=True)
     data_i = pd.DataFrame(data_i)
     data_i['pp'] = pp
     data_i['type'] = 'combined'
@@ -73,19 +84,22 @@ ax1.axvline(x=training, color='red', linestyle='--', label=task.capitalize())
 ax1.set_ylabel('Posterior probability in combined model')
 ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget), transform=ax1.transAxes, verticalalignment='top')
 ax1.set_xlabel('Trials')
-
 plt.tight_layout()
 plt.show()
 
 
 
-# %%
-#matching to Miller et al. (2019) 
-#reversal learning, plot of action a=1/A and a=0/B
+#%%
+"""
+Reference: Miller et al. (2019)
+
+This replicates their plot for reversal learning (Figure 3 in their paper).
+"""
+
 #------
 TASK = "rev" #options: "deg", "dev", "rev"
-fixed_t = .5 #fixed start
-fixed_p = .5
+theta = .5 #fixed theta
+phi = .5 #fi
 training = 80
 n = 100
 trials = training + 700
@@ -105,7 +119,7 @@ curves_a0 = []
 curves_a1 = []
 for _ in range(n):
     data = pd.DataFrame(simulate_fast(
-     devaluation=dev, degradation=deg, reversal=rev, phi_value=fixed_p, theta_value=fixed_t,
+     devaluation=dev, degradation=deg, reversal=rev, phi_value=phi, theta_value=theta,
      training=training, trials=trials, eta_table=eta, p_oa_deg=p_oa_deg, p_oa=p_oa))
     curves_a0.append(data['posterior_a0'].values)
     curves_a1.append(data['posterior_a1'].values)
@@ -113,8 +127,8 @@ for _ in range(n):
     #curves_a1.append(data['p_a1'].values)
 mean_curve_a0 = np.mean(curves_a0, axis=0)
 mean_curve_a1 = np.mean(curves_a1, axis=0)
-ax.plot(mean_curve_a0, label=f'phi={fixed_p}, theta={fixed_t} (a=0)', color='#d6604d')
-ax.plot(mean_curve_a1, label=f'phi={fixed_p}, theta={fixed_t} (a=1)', color='#2166ac')
+ax.plot(mean_curve_a0, label=f'phi={phi}, theta={theta} (a=0)', color='#d6604d')
+ax.plot(mean_curve_a1, label=f'phi={phi}, theta={theta} (a=1)', color='#2166ac')
 ax.set_xlabel('Trial')
 ax.set_ylabel('Choice probability')
 ax.axvline(training, color='#808080', linestyle='--', label='training end')
@@ -124,31 +138,41 @@ plt.show()
 
 
 
-# %%
-#Overtraining effects plots, similar to Miller et al. 2019
-#Important: use deterministic=False here to adequately simulate Miller et al. 
-#to adequately plot it, I need: 
-#-combined model
-#-training bins with approx. 5 steps (they have way more trials, but our model is more sensitive)
-#-plot the posterior at these timepoints in training
-#-once generally for training (so infinite training basically), and once when devaluation after these resepctive timesteps
+#%%
+"""
+Reference: Miller et al. (2019)
+
+These plots show the effects of overtraining (Figure 4 in Miller et al. (2019))
+
+Notes: Miller et al. (2019) use an a-o contingency of 50%, their learning mechanism is therefore not deterministic.
+To simulate this, set deterministic=False within the "simulate_forget" function.
+They tested effects of omission and devaluation.
+"""
+
 #------
-task = "Devaluation" #"Devaluation"
-training_lengths = np.arange(5, 200, 5)
+task = "Devaluation" #Either "Degradation", "Omission", "Devaluation" or "Reversal"
+training_lengths = np.arange(5, 200, 5) 
 phi = .5
 theta = .5
 n = 200
-forget = 20
+forget = None
 #-------
 
-if task =="Degradation": conditions = [
+if task == "Degradation" or "Omission": conditions = [
     {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
     {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
 ]
-elif task =="Devaluation": conditions = [
+elif task == "Devaluation": conditions = [
     {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
     {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
 ]
+elif task == "Reversal": conditions = [
+    {'name': 'Training', 'degradation': False, 'reversal': True, 'devaluation': False},
+    {'name': 'Devaluation', 'degradation': False, 'reversal': True, 'devaluation': False}
+]
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 results = []
 
@@ -157,13 +181,12 @@ for cond in conditions:
         posteriors = []
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 16,
-                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), 
+                                   training=training, phi_value=phi, theta_value=theta, trials=training + 11,
+                                   p_oa_deg=cont_deg, p_oa=cont, 
                                    deterministic=False, 
                                    forget_window=forget)
-            #Find the row where i == training + 1
             for row in data_i:
-                if row['i'] == training + 15:
+                if row['i'] == training + 10:
                     posteriors.append(row['posterior_a1'])
                     break
         avg_posterior = np.mean(posteriors)
@@ -180,9 +203,100 @@ ax.text(0.80, 0.90, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " +
 plt.show()
 
 
-# %%
-#Matching to Vaghi et al. (2019)
-#Different contingencies - simulation 
+#%%
+"""
+Reference: Miller et al. (2019), Yin and Knowlton (2006), Balleine and Dickinson (1998)
+
+Simulation of lesions by deactivating the learning parameters (Using only the vb or vf model).
+Lesioning the goal-directed system (DMS) by vf=False and/or the habit system (DLS) by vb=False. 
+
+This plot corresponds to the depiction by Miller et al. (2019) (Figure 6 in their paper).
+"""
+
+#------
+task = "Degradation" #either "Degradation", "Omission", "Reversal" or "Devaluation"
+trials = 160
+n = 300
+phi = 0.5
+theta = 0.5
+forget = 15
+#------
+training_conditions = [
+    ('Limited Training', 20),
+    ('Extensive Training', 120),
+]
+
+systems = [
+    ('vf-only-lesion GD', dict(vf=True, vb=False)),
+    ('combined-no lesion', dict(vf=True, vb=True)),
+    ('vb-only-lesion H', dict(vf=False, vb=True)),
+]
+
+if task == "Degradation" or task == "Omission":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+    ]
+elif task == "Devaluation":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+    ]
+elif task == "Reversal":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': True, 'devaluation': False}
+    ]
+
+flags = conditions[1]  
+deg_val = flags['degradation']
+dev_val = flags['devaluation']
+rev_val = flags['reversal']
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+
+data = []
+for training_label, training in training_conditions:
+    for label, kwargs in systems:
+        for pp in range(n):
+            sim = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, training=training, 
+                                  trials=trials, phi_value=phi, theta_value=theta, vf=kwargs['vf'], vb=kwargs['vb'], 
+                                  p_oa_deg=cont_deg, p_oa=cont,
+                                  forget_window=forget, 
+                                  deterministic=False)
+            df = pd.DataFrame(sim)
+            df['pp'] = pp
+            df['system'] = label
+            df['training_condition'] = training_label
+            df['phase'] = df['i'].apply(lambda x: 'before' if x < training else 'after')
+            ###df = df[(df['phase'] == 'before') | (df['i'] < training + 5)]
+            data.append(df)
+
+data = pd.concat(data, ignore_index=True)
+
+g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
+g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase',
+                hue_order=['before', 'after'],
+                palette={'before': '#3A7DBF', 'after': '#E05C3A'})
+g.add_legend(title='Phase')
+g.set_axis_labels('System', 'Posterior p(a=1)')
+g.set_titles(col_template='{col_name}')
+plt.suptitle(f'Lesion Simulation — {task}', y=1.02)
+plt.tight_layout()
+plt.show()
+
+
+#%%
+"""
+Reference: Vaghi et al. (2019)
+
+Simulations of different contingencies between a-o.
+Delta = p(o_g|a1) - p(o_g|a0)
+When delta<0: other action than the previously learned has a higher chance of leading to desired outcome.
+ 
+Two different plots follow that use the list "contingencies". 
+"""
  
 contingencies = [
     {
@@ -223,8 +337,12 @@ contingencies = [
     }
 ]
 
-#%%
-#This is just a general overview
+
+"""
+This plot depicts the behavior in pre-degradation (here, training) and post-degradation (here, degraded), 
+specifically for different contingencies. 
+"""
+
 #-------
 training = 20
 phi = 0.5
@@ -240,7 +358,7 @@ for cond in contingencies:
         posteriors = []
         for pp in range(n):
             data_i = simulate_forget(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
-                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget, deterministic=True)
+                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget)
             row = next(row for row in data_i if row['i'] == trial_i)
             posteriors.append(row['posterior_a1'])
 
@@ -262,23 +380,25 @@ ax.set_title('Training vs degraded response across contingencies - Forgetting ef
 plt.show()
 
 
-#%%
-#This is for comparing OCD with strong/weak habit learner
+"""
+This plot compares their results on OCD (strong habitual tendencies) vs. Control (weak) habit learners. 
+Our model implements this through changing phi and theta (learning inertia). 
+
+Change the parameters here. 
+Vary the learning inertia in dictionary "learn_type".
+"""
 #-------
 training = 100
 n = 400
-after_trials = training + 80  #trial after degradation has kicked in
+after_trials = training + 40  #trial after degradation has kicked in
 forget = None
+#------
 
 learn_type = {
- 'OCD - strong habit learner': {'phi': 5, 'theta': 0.5}, 
- 'CTL - weak habit learner': {'phi': 5, 'theta': 30}
+ 'OCD - fast habit learner': {'phi': 5, 'theta': 0.5}, 
+ 'CTL - slow habit learner': {'phi': 5, 'theta': 30}
 }
-#learn_type = {
-#    'OCD - rigid habit system': {'phi': 5, 'theta': 30},
-#    'CTL - flexible habit system': {'phi': 5, 'theta': 0.5}
-#}
-#-------
+
 
 results = []
 for cond in contingencies:
@@ -318,9 +438,16 @@ plt.show()
 
 
 
+
 # %%
-#Matching to Greenstreet et al. (2025)
-# ---- settings ----
+"""
+Reference: Greenstreet et al. (2025)
+
+Depiction of model behavior when tested on no tasks, separated into purely automatic (vf) and controlled (vb) 
+learning systems and the combination of both.
+"""
+
+#------
 training = 201
 trials = 200
 n = 300
@@ -329,7 +456,8 @@ dev_val = False
 rev_val = False
 phi = 0.5
 theta = 0.5
-forget = 80
+forget = None
+#------
 
 systems = [
     ('combined', dict(vf=True, vb=True)),
@@ -364,9 +492,18 @@ plt.show()
 
 
 # %%
-#Matching to Tricomi et al. (2009) (and a bit of Balleine and Dickinson (1998))
+"""
+Reference: Tricomi et al. (2009), Balleine and Dickison (1998)
+
+Illustrations of behavior in plots typically used in classical instrumental learning.
+They depict the pressing rate (here, the posterior) in pre-devaluation (here, training) and post-devaluation (here, devaluation). 
+The plots can be analyzed analogous in degradation (although Tricomi et al. (2009) investigate devaluation specifically).
+
+Note: Compared to the typical plots in the literature, this figure depicts no "valued" condition, just the "devalued". 
+"""
+
 #------
-task = "Devaluation" 
+task = "Devaluation" #either "Degradation", "Devaluation", "Omission"
 training_lengths = [20, 180]
 phi = .5
 theta = .5
@@ -374,14 +511,17 @@ n = 400
 forget = None
 #-------
 
-if task =="Degradation": conditions = [
+if task == "Degradation" or task == "Omission": conditions = [
     {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
     {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
 ]
-elif task =="Devaluation": conditions = [
+elif task == "Devaluation": conditions = [
     {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
     {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
 ]
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 results = []
 
@@ -392,7 +532,7 @@ for cond in conditions:
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
                                    training=training, phi_value=phi, theta_value=theta, trials=training + 200,
-                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                   p_oa_deg=cont_deg, p_oa=cont,
                                    forget_window=forget, 
                                    deterministic=True)
             #Find row to measure data posterior
@@ -422,13 +562,17 @@ ax.set_title(f'{task}: Behavioral results')
 plt.show()
 
 
-#%%
-#Plots with valued condition (which is just a0, so I guess the plot seems unintuitive at first...)
-condition_names = [cond['name'] for cond in conditions]  # ['Training', 'Degradation'] or ['Training', 'Devaluation']
+"""
+The same plot as above, but just with the addition of the other action that led to no 
+reward in training (here, a0) as the "valued" condition.
+
+"""
+
+condition_names = [cond['name'] for cond in conditions] 
 
 if task == 'Devaluation':
     action_labels = {'valued (a0)': '\'valued\' a0', 'devalued (a1)': '\'devalued\' a1'}
-elif task == 'Degradation':
+elif task == 'Degradation' or "Omission":
     action_labels = {'valued (a0)': '\'non-degraded\' a0', 'devalued (a1)': '\'degraded\' a1'}
 
 fig, axes = plt.subplots(1, 2, figsize=(7, 4), sharey=True)
@@ -458,144 +602,17 @@ plt.tight_layout()
 plt.show()
 
 
-# %%
-#These are plots that don't correspond to a specific paper
-#just general plots, maybe a mix of Tricomi and Balleine and Dickinson
-#--------
-task = "Devaluation"
-training_lengths = [20, 100]
-measurement_offsets = [1, 10, 20, 50, 80]
-phi = 0.5
-theta = 0.5
-n = 400
-forget = None
-#--------
 
-if task == "Degradation":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
-    ]
-elif task == "Devaluation":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
-    ]
+#%%
+"""
+Reference: Tricomi et al. (2009), Balleine and Dickison (1998)
 
-results = []
-
-for cond in conditions:
-    for training in training_lengths:
-        posteriors_a1 = {offset: [] for offset in measurement_offsets}
-        posteriors_a0 = {offset: [] for offset in measurement_offsets}
-
-        for pp in range(n):
-            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'], training=training,
-                phi_value=phi, theta_value=theta, trials=training + 200, p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]), 
-                forget_window=forget, deterministic=True)
-            for row in data_i:
-                for offset in measurement_offsets:
-                    if row['i'] == training + offset:
-                        posteriors_a1[offset].append(row['posterior_a1'])
-                        posteriors_a0[offset].append(row['posterior_a0'])
-
-        for offset in measurement_offsets:
-            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1[offset])})
-            results.append({'condition': cond['name'], 'training': training, 'offset': offset, 'time': training + offset, 'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0[offset])})
-
-results_df = pd.DataFrame(results)
-
-plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
-fig, ax = plt.subplots(figsize=(5, 4))
-sns.lineplot(x='time', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False)
-sns.scatterplot(x='time', y='posterior', hue='training', data=plot_df, ax=ax, s=100, legend=False)
-ax.set_xlabel('Trial index')
-ax.set_ylabel('Posterior probability of action 1')
-ax.set_title(f'{task}: Behavioral results')
-plt.show()
-
-
-
-# %%
-#Yin and Knowlton (2006), Miller et al. (2019), Balleine and Dickinson (1998)
-#simulating lesions
-#Lesioning the goal-directed (DMS) or the habit system (DLS)
-#through parameters. vf, vb, theta, phi? 
-#Or change learning via observation rate? 
-
-#Miller et al. (2019)
-#------
-task = "Degradation"
-trials = 160
-n = 300
-phi = 0.5
-theta = 0.5
-forget = 15
-#------
-training_conditions = [
-    ('Limited Training', 20),
-    ('Extensive Training', 120),
-]
-
-systems = [
-    ('vf-only-lesion GD', dict(vf=True, vb=False)),
-    ('combined-no lesion', dict(vf=True, vb=True)),
-    ('vb-only-lesion H', dict(vf=False, vb=True)),
-]
-
-if task == "Degradation":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
-    ]
-elif task == "Devaluation":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
-    ]
-
-flags = conditions[1]  
-deg_val = flags['degradation']
-dev_val = flags['devaluation']
-rev_val = flags['reversal']
-
-
-data = []
-for training_label, training in training_conditions:
-    for label, kwargs in systems:
-        for pp in range(n):
-            sim = simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val, training=training, 
-                                  trials=trials, phi_value=phi, theta_value=theta, vf=kwargs['vf'], vb=kwargs['vb'], 
-                                  p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
-                                  forget_window=forget, 
-                                  deterministic=False)
-            df = pd.DataFrame(sim)
-            df['pp'] = pp
-            df['system'] = label
-            df['training_condition'] = training_label
-            df['phase'] = df['i'].apply(lambda x: 'before' if x < training else 'after')
-            ###df = df[(df['phase'] == 'before') | (df['i'] < training + 5)]
-            data.append(df)
-
-data = pd.concat(data, ignore_index=True)
-
-g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
-g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase',
-                hue_order=['before', 'after'],
-                palette={'before': '#3A7DBF', 'after': '#E05C3A'})
-g.add_legend(title='Phase')
-g.set_axis_labels('System', 'Posterior p(a=1)')
-g.set_titles(col_template='{col_name}')
-plt.suptitle(f'Lesion Simulation — {task}', y=1.02)
-plt.tight_layout()
-plt.show()
-
-
-# %%
-#Something different: Tricomi et al. (2009), but with habitual vs. goaloriented learner instead of extensive and limited training
+Similar to the plot above in structure, but the following plot investigates an habitual vs. a goal-oriented 
+learner instead of extensive and limited training.
+"""
 
 #------
-task = "Degradation" 
+task = "Omission"  
 training = 20
 phi = .5
 theta = .5
@@ -607,14 +624,24 @@ learn_type = {
  'weak habit learner': {'phi': 2, 'theta': 30}
 }
 
-if task =="Degradation": conditions = [
-    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-    {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
-]
-elif task =="Devaluation": conditions = [
-    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-    {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
-]
+if task == "Degradation" or task == "Omission":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+    ]
+elif task == "Devaluation":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+    ]
+elif task == "Reversal":
+    conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': True, 'devaluation': False}
+    ]
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 results = []
 
@@ -627,7 +654,7 @@ for cond in conditions:
         for pp in range(n):
             data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
                                    training=training, phi_value=phi, theta_value=theta, trials=training + 200,
-                                   p_oa_deg=np.array([0.5, 0.0]), p_oa=np.array([0.0, 0.5]),
+                                   p_oa_deg=cont_deg, p_oa=cont,
                                    forget_window=forget,
                                    deterministic=True)
             #Find row to measure data posterior

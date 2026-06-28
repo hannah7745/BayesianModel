@@ -1,15 +1,42 @@
-#%%
+"""
+This is the parameter recovery using the loglikelihood. 
+
+Includes the two functions "loglikelihood" and "recover".
+Two plots are generated, one displays the data in a typical scatterplot. 
+Due to the high density of data points once many runs of recovery are included, 
+another plot depicts the recovery using mean and SEM.
+Additionally, the file includes a calculation of correlation estimates.
+
+Go to line 114 for parameters.
+"""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy.optimize import minimize
+from scipy.stats import pearsonr, spearmanr
+import sys
+from pathlib import Path
+
+def find_project_root(start: Path) -> Path:
+    for path in [start, *start.parents]:
+        if (path / "model_forget.py").exists() and (path / "model.py").exists():
+            return path
+    return start
+
+ROOT = find_project_root(Path(__file__).resolve().parent)
+FIGURES_DIR = ROOT / "figures"
+FIGURES_DIR.mkdir(exist_ok=True)
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from model import Dirichlet
-from model_fast import simulate_fast
+from model_forget import simulate_forget
 
 #these are the helping functions
-def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg", postprob=True):
+def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="No Task", postprob=True):
 
     theta = Dirichlet(np.full((2, 2), theta_value))
     phi = Dirichlet(np.full((2, 2, 2), phi_value))
@@ -23,7 +50,7 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
         a = trial.a
         o = trial.o
 
-        if trial.i > trial.training + 1 and paradigm == "dev":
+        if trial.i > trial.training + 1 and paradigm == "Devaluation":
             eta = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))
         else:
             eta = Dirichlet(np.array([[99, 1], [1, 99]], dtype=float))
@@ -31,15 +58,14 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
         #this is to measure recovery through the posterior, and not individual phi/theta
         if postprob:
             p_a_given_s = theta.get_mean_cpd()[:, s]
-            
-            if paradigm == "deg":
-                p_o_given_a_s = phi.get_mean_cpd()[o, :, s]
-                posterior_unnorm = p_o_given_a_s * p_a_given_s 
         
-            elif paradigm == "dev":
+            if paradigm == "Devaluation":
                 #p(r|a,s) = sum_o p(r|o) * p(o|a,s)
                 p_r_given_a = eta.get_mean_cpd()[r_goal, :] @ phi.get_mean_cpd()[:, :, s]
                 posterior_unnorm = p_r_given_a * p_a_given_s
+            else: 
+                p_o_given_a_s = phi.get_mean_cpd()[o, :, s]
+                posterior_unnorm = p_o_given_a_s * p_a_given_s 
                    
             posterior = posterior_unnorm / posterior_unnorm.sum()
             score = posterior[a]
@@ -51,7 +77,7 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
             elif recover_par == 'theta':
                 score = theta.get_mean_cpd()[a, s]
 
-        #only consider post-training trials for likelihood!
+        #only consider post-training trials for likelihood
         if trial.i > trial.training:  
             log_likelihood += np.log(score + 1e-12) 
 
@@ -62,7 +88,7 @@ def loglikelihood(theta_value, phi_value, data, recover_par="phi", paradigm="deg
     return -log_likelihood #minimizing log-likelihood
 
 
-def recover(data, fixed=0.5, starts=None, end=10, recover_par='phi', paradigm="deg", postprob=True):
+def recover(data, fixed=0.5, starts=None, end=10, recover_par='phi', paradigm="No Task", postprob=True):
     if starts is None:
         starts = [0.5]
 
@@ -84,27 +110,33 @@ def recover(data, fixed=0.5, starts=None, end=10, recover_par='phi', paradigm="d
 
     return best_result.x[0]
 
-#the large errorbars currently are *not* likely due to:
-#start of x0, trials, n, 
 
+"""
+These are the crucial parameters for recovery.
+"""
 
-#these are the crucial parameters for recovery 
 #------
-RECOVER = 'phi'
-TASK = "deg" #either "deg"/"dev"/"rev"
-recover_end = 15
+RECOVER = 'theta' #define the value that is recovered: either "phi" or "theta"
+task = "Devaluation" #either "Degradation", "Omission", "Devaluation", "Reversal" or "No Task"
+recover_end = 12 #upper bound of recovery.
 dirichlet = np.arange(0.5, recover_end, 0.5)
-n = 200
+n = 250 #the amount of simulations. Be aware that the code takes quite some time with increasing simulations.
 training = 20
 trials_num = training + 150
-fixed = .5
-use_post = True #this is for looking at the posterior
-start_x0 = None #this is for starting point of optimization
+fixed = .5 #the value at which the other parameters is fixed.
+forget = None
+use_post = True #this is for looking at the posterior. Set it to True. 
+start_x0 = None #this is for the starting point of optimization. It's best if it's left at None. If one would hypthetically want to test multiple starting points to average and avoid local minima, define an array of starter points. (Though it provides no qualitative difference, I tested it...)
 #------
 
-if TASK == "deg": deg, dev, rev = True, False, False
-elif TASK == "dev": deg, dev, rev = False, True, False
-elif TASK == "rev": deg, dev, rev = False, False, True
+
+if task == "No Task": rev_val, deg_val, dev_val = False, False, False
+elif task == "Reversal": rev_val, deg_val, dev_val = True, False, False
+elif task == "Degradation" or task == "Omission": rev_val, deg_val, dev_val = False, True, False
+elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
+
+if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
 results = []
 
@@ -112,14 +144,14 @@ results = []
 for value in dirichlet:
     for i in range(n):
         if RECOVER == 'phi':
-            data = pd.DataFrame(simulate_fast(degradation=deg, devaluation=dev, reversal=rev,
-                                              phi_value=value, theta_value=fixed,
-                                              training=training, trials=trials_num))
+            data = pd.DataFrame(simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val,
+                                              phi_value=value, theta_value=fixed, p_oa_deg=cont_deg, p_oa=cont,
+                                              training=training, trials=trials_num, forget_window=forget, deterministic=True))
         elif RECOVER == 'theta': 
-            data = pd.DataFrame(simulate_fast(degradation=deg, devaluation=dev, reversal=rev,
-                                              phi_value=fixed, theta_value=value,
-                                              training=training, trials=trials_num))
-        rec_value = recover(data, starts=start_x0, recover_par=RECOVER, end=recover_end, paradigm=TASK, postprob=use_post)
+            data = pd.DataFrame(simulate_forget(degradation=deg_val, devaluation=dev_val, reversal=rev_val,
+                                              phi_value=fixed, theta_value=value, p_oa_deg=cont_deg, p_oa=cont,
+                                              training=training, trials=trials_num, forget_window=forget, deterministic=True))
+        rec_value = recover(data, starts=start_x0, recover_par=RECOVER, end=recover_end, paradigm=task, postprob=use_post)
         results.append({'true_value': value, 'recovered_value': rec_value})
 
 df_results = pd.DataFrame(results)
@@ -138,11 +170,14 @@ plt.xlabel(f"True {RECOVER}")
 plt.ylabel(f"Recovered {RECOVER}") 
 if RECOVER == 'phi': plt.text(0.8, 0.9, "Theta = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='top')
 elif RECOVER == 'theta': plt.text(0.8, 0.9, "Phi = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='top')
-if deg == True: plt.title("Parameter Recovery (Post-Training) - Degradation")
-if dev == True: plt.title("Parameter Recovery (Post-Training) - Devaluation")
-if rev == True: plt.title("Parameter Recovery (Post-Training) - Reversal")
+if task == "Degradation": plt.title("Parameter Recovery (Post-Training) - Degradation")
+if task == "Devaluation": plt.title("Parameter Recovery (Post-Training) - Devaluation")
+if task == "Reversal": plt.title("Parameter Recovery (Post-Training) - Reversal")
+if task == "Omission": plt.title("Parameter Recovery (Post-Training) - Omission")
 plt.grid(True)
 plt.legend()
+filename = f"recovery_parameter_scatter_{task}_recovered_{RECOVER}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
 #This is the mean plot
@@ -166,23 +201,24 @@ plt.xlabel(f'True {RECOVER}')
 plt.ylabel(f'Recovered {RECOVER} (mean ± sem)')
 if RECOVER == 'phi': plt.text(0.8, 0.05, "Theta = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='bottom')
 elif RECOVER == 'theta': plt.text(0.8, 0.05, "Phi = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='bottom')
-if deg == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Degradation')
-if dev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Devaluation')
-if rev == True: plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Reversal')
+if task == "Degradation": plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Degradation')
+if task == "Devaluation": plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Devaluation')
+if task == "Reversal": plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Reversal')
+if task == "Omission": plt.title(f'Parameter Recovery: {RECOVER} (mean ± SEM) - Omission')
 plt.grid(True)
 plt.legend()
+filename = f"recovery_parameter_mean_{task}_recovered_{RECOVER}_forget_{forget}.png"
+plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 plt.show()
 
-# %%
-#Correlation estimates
-from scipy.stats import pearsonr, spearmanr
 
+#Correlation estimates
 corr_pearson, p_pearson = pearsonr(true_values, recovered_values)
 corr_spearman, p_spearman = spearmanr(true_values, recovered_values)
 rmse = np.sqrt(np.mean((true_values - recovered_values)**2))
 
-print(f"{RECOVER} Recovery, {TASK}, training={training} - Correlation and RMSE:")
+print(f"{RECOVER} Recovery, {task}, training={training} - Correlation and RMSE:")
 print(f"Pearson r = {corr_pearson:.3f} (p={p_pearson:.4f})")
 print(f"Spearman ρ = {corr_spearman:.3f} (p={p_spearman:.4f})")
 print(f"RMSE = {rmse:.3f}")
-# %%
+
