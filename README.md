@@ -6,7 +6,10 @@ This repository is intended to accompany a bachelor thesis, and contains the imp
 
 - Run the file 'main.py' to generate the plots. 
 
+- Plots are saved in the folder 'figures/'. 
+
 - General note on both the 'model.py' and 'model_forget.py' files: Both files use the same internal core model structure, they are kept as different versions to allow for easier understanding.
+
 
 ### Repository Structure
 
@@ -50,3 +53,10 @@ Files:
 - 'figures/': 
     - Folder with generated plots. 
 
+### Requirements
+
+The scripts rely on standard Python packages:
+
+```bash
+pip install numpy pandas matplotlib seaborn scipy
+```

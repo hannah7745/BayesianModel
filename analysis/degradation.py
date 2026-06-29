@@ -2,7 +2,7 @@
 This file utilizies plot-designs and modeling ideas from the literature on contingency degradation and outcome devaluation
 to investigate the qualitative behavior of our model. 
 
-The corresponding papers are mentioned before each plot, where necessary parameters can also be adjusted.
+The corresponding papers are mentioned before each plot.
 """
 
 import numpy as np

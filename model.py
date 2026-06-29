@@ -33,10 +33,10 @@ from scipy.stats import entropy
 
 class Dirichlet():
     def __init__(self, init_values):
-        self.values = init_values
+        self.values = np.asarray(init_values, dtype=float)
 
     def infer(self, observations):
-        self.values += observations  #basic update function
+        self.values = self.values + np.asarray(observations, dtype=float)  #basic update function
 
     def get_mean_cpd(self):
         return self.values / self.values.sum(axis=0)
@@ -127,7 +127,7 @@ def simulate(vf=True, vb=True, degradation=False, devaluation=False, reversal=Fa
        
         #---in devaluation, we change p(r|o) after learning
         if devaluation and i > training - 1: 
-            eta.values = eta_table
+            eta.values = np.asarray(eta_table, dtype=float)
 
         #-----measure the performance of the model
         posterior_a0 = posterior[0]

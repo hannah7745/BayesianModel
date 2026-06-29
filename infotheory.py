@@ -38,7 +38,12 @@ def info_theory(
     theta = 0.5, 
     n = 300, 
     forget = None, 
-    eta_vals = Dirichlet(np.array([[1, 1], [1, 1]], dtype=float))):
+    eta_vals = None):
+
+    if eta_vals is None:
+        eta_vals = np.array([[1, 1], [1, 1]], dtype=float)
+    else:
+        eta_vals = np.asarray(eta_vals, dtype=float)
 
     task_conditions = task_config(task)
     deg = task_conditions["deg"]
@@ -106,7 +111,7 @@ def info_theory(
         axes[2].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[2].legend(title=None)
 
-    fig.suptitle(f'Information Theory Analysis - ' + f' {task}' '- Forgetting Trial Window: ' f'{forget}', fontsize=16, fontweight='bold')
+    fig.suptitle(f'Information Theory Analysis - ' + f' {task} ' + '- Forgetting Trial Window: ' f'{forget}', fontsize=16, fontweight='bold')
 
     plt.tight_layout()
     filename = f"info_theory_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"

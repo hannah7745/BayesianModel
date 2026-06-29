@@ -110,7 +110,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                 o = 1
 
         if devaluation and i > training - 1:
-            eta.values = eta_table
+            eta.values = np.asarray(eta_table, dtype=float)
 
 
         #-----measure the performance of the model

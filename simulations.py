@@ -171,12 +171,10 @@ def simulations_training_durations(
     ax1.legend(title='Training Duration')
     ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
     plt.tight_layout()
-    filename = f"simulations_training_durations_{task}_forget_{forget}.png"
+    filename = f"simulations_training_durations_{task}_vf_{vf_system}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
     plt.show()
     return fig
-
-
 
 
 
