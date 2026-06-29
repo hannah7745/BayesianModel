@@ -79,7 +79,7 @@ def info_theory(
     else:
         axes[0].set_title(r'Cost $D_{KL}[p(a|o, s)||p(a|s)]$')
     axes[0].axvline(training, color='#808080', linestyle='--', label='training end')
-    if task == "Degradation":
+    if task == "Omission" or task == "Reversal":
         axes[0].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[0].legend(title=None)
 
@@ -93,7 +93,7 @@ def info_theory(
     else:
         axes[1].set_title(r'Error $E_{p(a|o, s)}\log p(o|a, s)$')
     axes[1].axvline(training, color='#808080', linestyle='--', label='training end')
-    if task == "Degradation":
+    if task == "Omission" or task == "Reversal":
         axes[1].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[1].legend(title=None)
 
@@ -107,7 +107,7 @@ def info_theory(
     else:
         axes[2].set_title(r'Surprise $-\log p(o|s)$')
     axes[2].axvline(training, color='#808080', linestyle='--', label='training end')
-    if task == "Degradation":
+    if task == "Omission" or task == "Reversal":
         axes[2].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[2].legend(title=None)
 

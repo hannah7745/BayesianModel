@@ -36,10 +36,7 @@ All possible tasks:
 - "Devaluation"
 (Hand over task to every function expect for deg_diff_contincengies() and deg_habit_learner()).
 
-Learning inertia can be changed through adjusting:
-- phi
-- theta
-
+- Learning inertia can be changed through adjusting theta and phi.
 - Set n to define the amount of simulations/"participants". For reliable data, it's best set to n>250.
 - The forgetting factor can be changed through "forget", either None (default) or an integer.
 - Overtraining effects can often be adjusted through "training". 
@@ -51,8 +48,8 @@ def main():
     """
     Run the analyses and plots here. 
     Plots are also saved in the folder 'figures/'. 
-    See the corresponding files - here, functions and plots (and their reference) 
-    are explained in greater detail. The files can also be run separately. 
+    See the corresponding files - functions and plots (and their reference) 
+    are explained in greater detail there. The files can also be run separately. 
     """
     #simulations_detailed_posterior()
     #simulations_training_durations(task="Degradation", vf_system=False)
@@ -74,7 +71,6 @@ def main():
     #parameter_recovery_plot()
     #model_recovery_plot()
 
-    #info_theory(task="Devaluation", eta_vals=np.array([[1, 99], [99, 1]], dtype=float))# -> aversion
     info_theory(task="Devaluation")
 
 
