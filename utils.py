@@ -6,6 +6,14 @@ import numpy as np
 
 
 def task_config(task):
+    if task == "No Task":
+        return {
+            "deg": False,
+            "dev": False,
+            "rev": False,
+            "p_oa": np.array([0.0, 1]),
+            "p_oa_deg": np.array([0.0, 1]),
+        }
     if task == "Degradation":
         return {
             "deg": True,

@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from model_forget import simulate_forget
+from utils import task_config
 
 
 """
@@ -50,13 +51,12 @@ def supp_model(
         ('vb-only', dict(vf=False, vb=True)),
     ]
 
-    if task == "No Task": rev_val, deg_val, dev_val = False, False, False
-    elif task == "Reversal": rev_val, deg_val, dev_val = True, False, False
-    elif task == "Degradation" or task == "Omission": rev_val, deg_val, dev_val = False, True, False
-    elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
-
-    if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-    else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+    task_settings = task_config(task)
+    rev_val = task_settings["rev"]
+    deg_val = task_settings["deg"]
+    dev_val = task_settings["dev"]
+    cont_deg = task_settings["p_oa_deg"]
+    cont = task_settings["p_oa"]
 
     data = []
     for label, kwargs in systems:
@@ -105,13 +105,12 @@ def supp_posterior(
         n = 300,
         forget = 25): #Integer or None
 
-
-    if task == "Reversal": rev_val, deg_val, dev_val = True, False, False
-    elif task == "Degradation" or task == "Omission": rev_val, deg_val, dev_val = False, True, False
-    elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
-
-    if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-    else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+    task_settings = task_config(task)
+    rev_val = task_settings["rev"]
+    deg_val = task_settings["deg"]
+    dev_val = task_settings["dev"]
+    cont_deg = task_settings["p_oa_deg"]
+    cont = task_settings["p_oa"]
 
     data_pos = pd.DataFrame()
     for pp in range(n):
