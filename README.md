@@ -4,9 +4,11 @@ This repository is intended to accompany a bachelor thesis, and contains the imp
 
 - Project overview: examination of the model's performance in classical instrumental learning tasks, including reversal learning, contingency degradation, and outcome devaluation. Includes: simulation scripts, literature-based analyses, parameter/model recovery. See the respective files for more detailed descriptions. 
 
+- Run the file 'main.py' to generate the plots. 
+
 - General note on both the 'model.py' and 'model_forget.py' files: Both files use the same internal core model structure, they are kept as different versions to allow for easier understanding.
 
-### Repository structure
+### Repository Structure
 
 ```text
 BayesianModel/
@@ -17,6 +19,7 @@ BayesianModel/
 ├── recovery.py
 ├── recovery_model.py
 ├── utils.py
+├── main.py
 ├── analysis/
 │   ├── canonical_results.py
 │   ├── exp_manipulations.py
@@ -40,6 +43,8 @@ Files:
     - Model recovery. 
 - 'utils.py':
     - Helping functions.
+- 'main.py':
+    - The main file from which the plots can be produced. Here, refer to the separate files ('simulations.py', 'analysis/', 'recovery.py' and 'model_recovery.py') to further understand how the data is depicted. 
 - 'analysis/': 
     - Folder with files on plots for comparison to literature. Specific papers are mentioned to which our model's behavior can be compared.  
 - 'figures/': 

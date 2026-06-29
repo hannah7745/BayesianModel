@@ -39,113 +39,121 @@ They depict the pressing rate (here, the posterior) in pre-devaluation (here, tr
 each for an agent with less and more extensive training (one can adjust this through parameter "training_lengths").
 The plots can be analyzed analogous in degradation (although these types of plots are typical for investigating devaluation specifically).
 
-Note: Compared to the typical plots in the literature, this figure depicts no "valued" condition, just the "devalued". 
-"""
-
-#------
-task = "Devaluation" #either "Degradation", "Devaluation", "Omission"
-training_lengths = [20, 180]
-phi = .5
-theta = .5
-n = 400
-forget = None
-#-------
-
-if task == "Degradation" or task == "Omission": conditions = [
-    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-    {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
-]
-elif task == "Devaluation": conditions = [
-    {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-    {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
-]
-
-if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
-
-results = []
-
-for cond in conditions:
-    for training in training_lengths:
-        posteriors_a1 = []
-        posteriors_a0 = []
-        for pp in range(n):
-            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 200,
-                                   p_oa_deg=cont_deg, p_oa=cont,
-                                   forget_window=forget, 
-                                   deterministic=True)
-            #Find row to measure data posterior
-            for row in data_i:
-                if row['i'] == training + 10:
-                    posteriors_a1.append(row['posterior_a1'])
-                    posteriors_a0.append(row['posterior_a0'])
-                    break
-        avg_posterior_a1 = np.mean(posteriors_a1)
-        avg_posterior_a0 = np.mean(posteriors_a0)
-        #results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior_a1, 'posterior_a0': avg_posterior_a0})
-        results.append({'condition': cond['name'], 'training': training,
-                        'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
-        results.append({'condition': cond['name'], 'training': training,
-                        'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
-
-results_df = pd.DataFrame(results)
-
-plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
-fig, ax = plt.subplots(figsize=(4, 4))
-sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
-sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
-ax.set_xlabel('Trial phase')
-ax.text(0.35, 0.35, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", 
-        transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
-ax.set_ylabel('Posterior probability of action 1/Probability of press')
-ax.set_title(f'{task}: Behavioral results')
-plt.savefig(FIGURES_DIR / "devaluation_plot.png", dpi=300, bbox_inches="tight")
-filename = f"canon_results_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
-
-
-"""
-The same plot as above, but just with the addition of the other action that led to no 
+Note: If inc_valued=False: Compared to the typical plots in the literature, this figure depicts no "valued" condition, just the "devalued". 
+If inc_valued=True: The same plot, but just with the addition of the other action that led to no 
 reward in training (here, a0) as the "valued" condition.
-
 """
 
-condition_names = [cond['name'] for cond in conditions] 
+def canon_results(
+        task = "Devaluation", #either "Degradation", "Devaluation", "Omission"
+        training_lengths = [20, 180],
+        phi = .5,
+        theta = .5,
+        n = 400,
+        forget = None,
+        inc_valued = False):
 
-if task == 'Devaluation':
-    action_labels = {'valued (a0)': '\'valued\' a0', 'devalued (a1)': '\'devalued\' a1'}
-elif task == 'Degradation' or "Omission":
-    action_labels = {'valued (a0)': '\'non-degraded\' a0', 'devalued (a1)': '\'degraded\' a1'}
+    if task == "Degradation" or task == "Omission": conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+    ]
+    elif task == "Devaluation": conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+    ]
+    elif task == "Reversal": conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': True, 'devaluation': False}
+    ]
+    else: conditions = [
+        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': False}
+    ]
 
-fig, axes = plt.subplots(1, 2, figsize=(7, 4), sharey=True)
-fig.suptitle(f'{task}: Behavioral results', fontsize=13)
+    if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+    else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
-colors = {training_lengths[0]: '#661406', training_lengths[1]: '#2a1681'}
-markers = {training_lengths[0]: 'o', training_lengths[1]: 's'}
+    results = []
 
-for ax, cond_name in zip(axes, condition_names):
-    cond_df = results_df[results_df['condition'] == cond_name]
-    for training in training_lengths:
-        tr_df = cond_df[cond_df['training'] == training].set_index('action')
-        y = [tr_df.loc['valued (a0)', 'posterior'],
-             tr_df.loc['devalued (a1)', 'posterior']]
-        ax.plot(list(action_labels.values()), y,
-                color=colors[training], marker=markers[training],
-                label=f'{training}-trial', linewidth=1.5,
-                linestyle='--' if training == training_lengths[0] else '-')
-    ax.set_title(cond_name, fontsize=11)
-    ax.set_xlabel('outcome', fontsize=10)
-    ax.set_xticks(list(action_labels.values()))
-    ax.set_ylim(0, 1)
+    for cond in conditions:
+        for training in training_lengths:
+            posteriors_a1 = []
+            posteriors_a0 = []
+            for pp in range(n):
+                data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                    training=training, phi_value=phi, theta_value=theta, trials=training + 200,
+                                    p_oa_deg=cont_deg, p_oa=cont,
+                                    forget_window=forget, 
+                                    deterministic=True)
+                #Find row to measure data posterior
+                for row in data_i:
+                    if row['i'] == training + 10:
+                        posteriors_a1.append(row['posterior_a1'])
+                        posteriors_a0.append(row['posterior_a0'])
+                        break
+            avg_posterior_a1 = np.mean(posteriors_a1)
+            avg_posterior_a0 = np.mean(posteriors_a0)
+            #results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior_a1, 'posterior_a0': avg_posterior_a0})
+            results.append({'condition': cond['name'], 'training': training,
+                            'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
+            results.append({'condition': cond['name'], 'training': training,
+                            'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
 
-axes[0].set_ylabel('Posterior probability of press', fontsize=10)
-axes[1].legend(title='training', fontsize=9)
-plt.tight_layout()
-filename = f"canon_results_valued_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+    results_df = pd.DataFrame(results)
+
+    if not inc_valued:
+
+        plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
+        fig, ax = plt.subplots(figsize=(4, 4))
+        sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
+        sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
+        ax.set_xlabel('Trial phase')
+        ax.text(0.35, 0.35, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", 
+                transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+        ax.set_ylabel('Posterior probability of action 1/Probability of press')
+        ax.set_title(f'{task}: Behavioral results')
+        plt.savefig(FIGURES_DIR / "devaluation_plot.png", dpi=300, bbox_inches="tight")
+        filename = f"canon_results_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+        plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+        plt.show()
+        return fig
+
+    else: 
+        condition_names = [cond['name'] for cond in conditions] 
+
+        if task == 'Devaluation':
+            action_labels = {'valued (a0)': '\'valued\' a0', 'devalued (a1)': '\'devalued\' a1'}
+        elif task == 'Degradation' or "Omission":
+            action_labels = {'valued (a0)': '\'non-degraded\' a0', 'devalued (a1)': '\'degraded\' a1'}
+
+        fig, axes = plt.subplots(1, 2, figsize=(7, 4), sharey=True)
+        fig.suptitle(f'{task}: Behavioral results', fontsize=13)
+
+        colors = {training_lengths[0]: '#661406', training_lengths[1]: '#2a1681'}
+        markers = {training_lengths[0]: 'o', training_lengths[1]: 's'}
+
+        for ax, cond_name in zip(axes, condition_names):
+            cond_df = results_df[results_df['condition'] == cond_name]
+            for training in training_lengths:
+                tr_df = cond_df[cond_df['training'] == training].set_index('action')
+                y = [tr_df.loc['valued (a0)', 'posterior'],
+                    tr_df.loc['devalued (a1)', 'posterior']]
+                ax.plot(list(action_labels.values()), y,
+                        color=colors[training], marker=markers[training],
+                        label=f'{training}-trial', linewidth=1.5,
+                        linestyle='--' if training == training_lengths[0] else '-')
+            ax.set_title(cond_name, fontsize=11)
+            ax.set_xlabel('outcome', fontsize=10)
+            ax.set_xticks(list(action_labels.values()))
+            ax.set_ylim(0, 1)
+
+        axes[0].set_ylabel('Posterior probability of press', fontsize=10)
+        axes[1].legend(title='training', fontsize=9)
+        plt.tight_layout()
+        filename = f"canon_results_valued_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+        plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+        plt.show()
+        return fig
 
 
 
@@ -156,82 +164,95 @@ Similar to the plot above in structure, but the following plot investigates a ha
 learner instead of extensive vs. limited training.
 """
 
-#------
-task = "Omission"  #either "Degradation", "Omission", "Devaluation" or "Reversal"
-training = 20
-phi = .5
-theta = .5
-n = 400
-forget = None
-#-------
-learn_type = {
- 'strong habit learner': {'phi': 2, 'theta': 0.5}, 
- 'weak habit learner': {'phi': 2, 'theta': 30}
-}
+def canon_results_learner(
+        task = "Omission",  #either "Degradation", "Omission", "Devaluation" or "Reversal"
+        training = 20,
+        phi = .5,
+        theta = .5,
+        n = 400,
+        forget = None):
 
-if task == "Degradation" or task == "Omission":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
-    ]
-elif task == "Devaluation":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
-    ]
-elif task == "Reversal":
-    conditions = [
-        {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
-        {'name': 'Devaluation', 'degradation': False, 'reversal': True, 'devaluation': False}
-    ]
+    learn_type = {
+    'strong habit learner': {'phi': 2, 'theta': 0.5}, 
+    'weak habit learner': {'phi': 2, 'theta': 30}
+    }
 
-if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+    if task == "Degradation" or task == "Omission":
+        conditions = [
+            {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+            {'name': 'Degradation', 'degradation': True, 'reversal': False, 'devaluation': False}
+        ]
+    elif task == "Devaluation":
+        conditions = [
+            {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+            {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': True}
+        ]
+    elif task == "Reversal":
+        conditions = [
+            {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+            {'name': 'Devaluation', 'degradation': False, 'reversal': True, 'devaluation': False}
+        ]
+    else:
+        conditions = [
+            {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
+            {'name': 'Devaluation', 'degradation': False, 'reversal': False, 'devaluation': False}
+        ]
 
-results = []
+    if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
+    else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
 
-for cond in conditions:
-    for learner_name, par in learn_type.items():
-        phi = par['phi']
-        theta = par['theta']
-        posteriors_a1 = []
-        posteriors_a0 = []
-        for pp in range(n):
-            data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
-                                   training=training, phi_value=phi, theta_value=theta, trials=training + 200,
-                                   p_oa_deg=cont_deg, p_oa=cont,
-                                   forget_window=forget,
-                                   deterministic=True)
-            #Find row to measure data posterior
-            for row in data_i:
-                if row['i'] == training + 10:
-                    posteriors_a1.append(row['posterior_a1'])
-                    posteriors_a0.append(row['posterior_a0'])
-                    break
-        avg_posterior_a1 = np.mean(posteriors_a1)
-        avg_posterior_a0 = np.mean(posteriors_a0)
-        results.append({'condition': cond['name'],'learner': learner_name, 'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
-        results.append({'condition': cond['name'], 'learner': learner_name, 'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
+    results = []
 
-results_df = pd.DataFrame(results)
+    for cond in conditions:
+        for learner_name, par in learn_type.items():
+            phi = par['phi']
+            theta = par['theta']
+            posteriors_a1 = []
+            posteriors_a0 = []
+            for pp in range(n):
+                data_i = simulate_forget(degradation=cond['degradation'], reversal=cond['reversal'], devaluation=cond['devaluation'],
+                                    training=training, phi_value=phi, theta_value=theta, trials=training + 200,
+                                    p_oa_deg=cont_deg, p_oa=cont,
+                                    forget_window=forget,
+                                    deterministic=True)
+                #Find row to measure data posterior
+                for row in data_i:
+                    if row['i'] == training + 10:
+                        posteriors_a1.append(row['posterior_a1'])
+                        posteriors_a0.append(row['posterior_a0'])
+                        break
+            avg_posterior_a1 = np.mean(posteriors_a1)
+            avg_posterior_a0 = np.mean(posteriors_a0)
+            results.append({'condition': cond['name'],'learner': learner_name, 'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
+            results.append({'condition': cond['name'], 'learner': learner_name, 'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
 
-plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
+    results_df = pd.DataFrame(results)
 
-fig, ax = plt.subplots(figsize=(4, 4))
+    plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
 
-learner_palette = {
-    'strong habit learner': "#043F21",
-    'weak habit learner': "#9E1645"
-}
+    fig, ax = plt.subplots(figsize=(4, 4))
 
-sns.lineplot(x='condition', y='posterior', hue='learner', data=plot_df, ax=ax, markers=True, dashes=False, palette=learner_palette)
-sns.scatterplot(x='condition', y='posterior', hue='learner', data=plot_df, ax=ax, s=100, palette=learner_palette, legend=False)
+    learner_palette = {
+        'strong habit learner': "#043F21",
+        'weak habit learner': "#9E1645"
+    }
 
-ax.set_xlabel('Trial phase')
-ax.text(0.2, 0.2, f"training={training} \nforget={forget}", 
-        transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
-ax.set_ylabel('Posterior probability of action 1/Probability of press')
-ax.set_title(f'{task}: Behavioral results')
-filename = f"canon_results_learner_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+    sns.lineplot(x='condition', y='posterior', hue='learner', data=plot_df, ax=ax, markers=True, dashes=False, palette=learner_palette)
+    sns.scatterplot(x='condition', y='posterior', hue='learner', data=plot_df, ax=ax, s=100, palette=learner_palette, legend=False)
+
+    ax.set_xlabel('Trial phase')
+    ax.text(0.2, 0.2, f"training={training} \nforget={forget}", 
+            transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    ax.set_ylabel('Posterior probability of action 1/Probability of press')
+    ax.set_title(f'{task}: Behavioral results')
+    filename = f"canon_results_learner_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+    plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+    plt.show()
+    return fig
+
+def main():
+    canon_results()
+    canon_results_learner()
+
+if __name__ == "__main__":
+    main()

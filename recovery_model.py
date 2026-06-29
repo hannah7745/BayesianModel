@@ -7,10 +7,7 @@ Investigates the models:
 - Mvb: controlled model, learning only phi
 - Mcomb: combined model
 
-
-Go to line 100 for parameters.
 """
-
 
 from model import Dirichlet
 from scipy.optimize import minimize
@@ -34,7 +31,9 @@ FIGURES_DIR.mkdir(exist_ok=True)
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+
 from model_forget import simulate_forget
+from utils import task_config
 
 
 models = {'Mvf': {'vf': True, 'vb': False}, 
@@ -114,101 +113,112 @@ def recover_model(data, vf, vb, paradigm="No Task", recover_end=20):
 
 
 """
-These are the crucial parameters for model recovery.
+This is the crucial function for model recovery.
 """
 
-#-------
-task = "Devaluation" #either "Degradation", "Omission", "Devaluation", "Reversal" or "No Task"
-recover_end = 6
-n = 250
-training = 40
-trials_num = training + 150
-phi = .5
-theta = .5
-forget = None
-#-------
-
-if task == "No Task": rev_val, deg_val, dev_val = False, False, False
-elif task == "Reversal": rev_val, deg_val, dev_val = True, False, False
-elif task == "Degradation" or task == "Omission": rev_val, deg_val, dev_val = False, True, False
-elif task == "Devaluation": rev_val, deg_val, dev_val = False, False, True
-
-if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+def model_recovery_plot(
+        task = "Devaluation", #either "Degradation", "Omission", "Devaluation", "Reversal" or "No Task"
+        recover_end = 6,
+        n = 250,
+        training = 40,
+        trials_num = 200,
+        phi = .5,
+        theta = .5,
+        forget = None):
 
 
-results_bic = np.zeros((3, 3))  
-results_aic = np.zeros((3, 3))  
-model_names = ['Mvf', 'Mvb', 'Mcomb']
+    task_cfg = task_config(task)
+    rev_val, deg_val, dev_val = task_cfg["rev"], task_cfg["deg"], task_cfg["dev"]
+    cont_deg, cont = task_cfg["p_oa_deg"], task_cfg["p_oa"]
 
-results_bic_detailed = []
 
-for true_i, true_name in enumerate(model_names):
-    true_params = models[true_name]
-    for sim_i in range(n):
-        data = pd.DataFrame(simulate_forget(
-            degradation=deg_val, devaluation=dev_val, reversal=rev_val,
-            vf=true_params['vf'],
-            vb=true_params['vb'],
-            phi_value=phi, theta_value=theta,
-            training=training, trials=trials_num,
-            p_oa_deg=cont_deg, p_oa=cont, forget_window=forget, deterministic=True
-        ))
-        n_post = len(data)
+    results_bic = np.zeros((3, 3))  
+    results_aic = np.zeros((3, 3))  
+    model_names = ['Mvf', 'Mvb', 'Mcomb']
 
-        metrics = {'true_model': true_name, 'sim_i': sim_i}
+    results_bic_detailed = []
 
-        bics = {}
-        aics = {}
-        for fit_name in model_names:
-            fit_params = models[fit_name]
-            negll = recover_model(data, fit_params['vf'], fit_params['vb'],
-                                   recover_end=recover_end, paradigm=task)
-            ll = -negll
-            bic_val = bic(ll, km[fit_name], n_post)
-            aic_val = aic(ll, km[fit_name])
-            penalty = km[fit_name] * np.log(n_post)
+    for true_i, true_name in enumerate(model_names):
+        true_params = models[true_name]
+        for sim_i in range(n):
+            data = pd.DataFrame(simulate_forget(
+                degradation=deg_val, devaluation=dev_val, reversal=rev_val,
+                vf=true_params['vf'],
+                vb=true_params['vb'],
+                phi_value=phi, theta_value=theta,
+                training=training, trials=trials_num,
+                p_oa_deg=cont_deg, p_oa=cont, forget_window=forget, deterministic=True
+            ))
+            n_post = len(data)
 
-            bics[fit_name] = bic_val
-            aics[fit_name] = aic_val
+            metrics = {'true_model': true_name, 'sim_i': sim_i}
 
-            metrics[f'{fit_name}_ll'] = ll
-            metrics[f'{fit_name}_bic'] = bic_val
-            metrics[f'{fit_name}_aic'] = aic_val
-            metrics[f'{fit_name}_penalty'] = penalty
+            bics = {}
+            aics = {}
+            for fit_name in model_names:
+                fit_params = models[fit_name]
+                negll = recover_model(data, fit_params['vf'], fit_params['vb'],
+                                    recover_end=recover_end, paradigm=task)
+                ll = -negll
+                bic_val = bic(ll, km[fit_name], n_post)
+                aic_val = aic(ll, km[fit_name])
+                penalty = km[fit_name] * np.log(n_post)
 
-        results_bic[true_i, model_names.index(min(bics, key=bics.get))] += 1
-        results_aic[true_i, model_names.index(min(aics, key=aics.get))] += 1
+                bics[fit_name] = bic_val
+                aics[fit_name] = aic_val
 
-        results_bic_detailed.append(metrics)
+                metrics[f'{fit_name}_ll'] = ll
+                metrics[f'{fit_name}_bic'] = bic_val
+                metrics[f'{fit_name}_aic'] = aic_val
+                metrics[f'{fit_name}_penalty'] = penalty
 
-results_bic = results_bic / n
-results_aic = results_aic / n
-df_detailed = pd.DataFrame(results_bic_detailed)
+            results_bic[true_i, model_names.index(min(bics, key=bics.get))] += 1
+            results_aic[true_i, model_names.index(min(aics, key=aics.get))] += 1
 
-#Confusion matrix
-import seaborn as sns
-plt.figure(figsize=(6, 5))
-sns.heatmap(results_bic.T,  
-            annot=True, fmt='.2f', 
-            xticklabels=model_names, yticklabels=model_names,
-            cmap='Blues', vmin=0, vmax=1, cbar_kws={'label': 'Proportion of simulations'})
-plt.xlabel('True model')
-plt.ylabel('Recovered model')
-plt.title(f'Model recovery confusion matrix bic - {task} (training={training})')
-filename = f"recovery_model_bic_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+            results_bic_detailed.append(metrics)
 
-plt.figure(figsize=(6, 5))
-sns.heatmap(results_aic.T,  
-            annot=True, fmt='.2f', 
-            xticklabels=model_names, yticklabels=model_names,
-            cmap='Blues', vmin=0, vmax=1, cbar_kws={'label': 'Proportion of simulations'})
-plt.xlabel('True model')
-plt.ylabel('Recovered model')
-plt.title(f'Model recovery confusion matrix aic - {task} (training={training})')
-filename = f"recovery_model_aic_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+    results_bic = results_bic / n
+    results_aic = results_aic / n
+    df_detailed = pd.DataFrame(results_bic_detailed)
+
+    fig_bic = plt.figure(figsize=(6, 5))
+    ax = fig_bic.add_subplot(111)
+    sns.heatmap(results_bic.T,  
+                annot=True, fmt='.2f', 
+                xticklabels=model_names, yticklabels=model_names,
+                cmap='Blues', vmin=0, vmax=1, cbar_kws={'label': 'Proportion of simulations'})
+    ax.set_xlabel('True model')
+    ax.set_ylabel('Recovered model')
+    ax.set_title(f'Model recovery confusion matrix bic - {task} (training={training})')
+    filename = f"recovery_model_bic_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+    fig_bic.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+
+    fig_aic = plt.figure(figsize=(6, 5))
+    ax = fig_aic.add_subplot(111)
+    sns.heatmap(results_aic.T,  
+                annot=True, fmt='.2f', 
+                xticklabels=model_names, yticklabels=model_names,
+                cmap='Blues', vmin=0, vmax=1, cbar_kws={'label': 'Proportion of simulations'})
+    ax.set_xlabel('True model')
+    ax.set_ylabel('Recovered model')
+    ax.set_title(f'Model recovery confusion matrix aic - {task} (training={training})')
+    filename = f"recovery_model_aic_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+    fig_aic.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+
+    plt.show()
+
+    return {
+        'figures': {
+            'bic': fig_bic,
+            'aic': fig_aic,
+        }
+    }
+
+
+def main():
+    model_recovery_plot()
+
+
+if __name__ == "__main__":
+    main()
 

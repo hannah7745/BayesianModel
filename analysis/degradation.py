@@ -35,47 +35,48 @@ Simulations of different contingencies between a-o.
 Delta = p(o_g|a1) - p(o_g|a0)
 When delta<0: other action than the previously learned has a higher chance of leading to desired outcome.
  
-Two different plots follow that use the list "contingencies". 
+Two different plots follow that use the function/list "contingencies". 
 """
- 
-contingencies = [
-    {
-        'name': 'deltap_minus_0.4',
-        'deltap': -0.4,
-        'p_oa_deg': np.array([0.95, 0.55]),
-        'p_oa': np.array([0.0, 0.55])
-    },
-    {
-        'name': 'deltap_minus_0.2',
-        'deltap': -0.2,
-        'p_oa_deg': np.array([0.95, 0.75]),
-        'p_oa': np.array([0.0, 0.75])
-    },
-    {
-        'name': 'deltap_0',
-        'deltap': 0.0,
-        'p_oa_deg': np.array([0.75, 0.75]),
-        'p_oa': np.array([0.0, 0.75])
-    },
-    {
-        'name': 'deltap_0.2',
-        'deltap': 0.2,
-        'p_oa_deg': np.array([0.55, 0.75]),
-        'p_oa': np.array([0.0, 0.75])
-    },
-    {
-        'name': 'deltap_0.4',
-        'deltap': 0.4,
-        'p_oa_deg': np.array([0.35, 0.75]),
-        'p_oa': np.array([0.0, 0.75])
-    },
-    {
-        'name': 'deltap_0.8',
-        'deltap': 0.8,
-        'p_oa_deg': np.array([0.15, 0.75]),
-        'p_oa': np.array([0.0, 0.75])
-    }
-]
+def contingencies():
+    contingencies = [
+        {
+            'name': 'deltap_minus_0.4',
+            'deltap': -0.4,
+            'p_oa_deg': np.array([0.95, 0.55]),
+            'p_oa': np.array([0.0, 0.55])
+        },
+        {
+            'name': 'deltap_minus_0.2',
+            'deltap': -0.2,
+            'p_oa_deg': np.array([0.95, 0.75]),
+            'p_oa': np.array([0.0, 0.75])
+        },
+        {
+            'name': 'deltap_0',
+            'deltap': 0.0,
+            'p_oa_deg': np.array([0.75, 0.75]),
+            'p_oa': np.array([0.0, 0.75])
+        },
+        {
+            'name': 'deltap_0.2',
+            'deltap': 0.2,
+            'p_oa_deg': np.array([0.55, 0.75]),
+            'p_oa': np.array([0.0, 0.75])
+        },
+        {
+            'name': 'deltap_0.4',
+            'deltap': 0.4,
+            'p_oa_deg': np.array([0.35, 0.75]),
+            'p_oa': np.array([0.0, 0.75])
+        },
+        {
+            'name': 'deltap_0.8',
+            'deltap': 0.8,
+            'p_oa_deg': np.array([0.15, 0.75]),
+            'p_oa': np.array([0.0, 0.75])
+        }
+    ]
+    return contingencies
 
 
 """
@@ -83,43 +84,43 @@ This plot depicts the behavior in pre-degradation (here, training) and post-degr
 specifically for different contingencies. 
 """
 
-#-------
-training = 20
-phi = 0.5
-theta = 0.5
-n = 400
-after_trials = training + 80  #trial after degradation has kicked in
-forget = 50
-#-------
+def deg_diff_contincengies(
+        training = 20,
+        phi = 0.5,
+        theta = 0.5,
+        n = 400,
+        after_trials = 100, #trial after degradation has kicked in
+        forget = 50):
 
-results = []
-for cond in contingencies:
-    for phase, trial_i in [('training', training), ('degraded', after_trials)]:
-        posteriors = []
-        for pp in range(n):
-            data_i = simulate_forget(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
-                                   trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget)
-            row = next(row for row in data_i if row['i'] == trial_i)
-            posteriors.append(row['posterior_a1'])
+    results = []
+    for cond in contingencies():
+        for phase, trial_i in [('training', training), ('degraded', after_trials)]:
+            posteriors = []
+            for pp in range(n):
+                data_i = simulate_forget(degradation=True, reversal=False, devaluation=False,training=training, phi_value=phi, theta_value=theta, 
+                                    trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], forget_window=forget)
+                row = next(row for row in data_i if row['i'] == trial_i)
+                posteriors.append(row['posterior_a1'])
 
-        results.append({
-            'contingency': cond['name'],
-            'phase': phase,
-            'posterior_a1': np.mean(posteriors)
-        })
+            results.append({
+                'contingency': cond['name'],
+                'phase': phase,
+                'posterior_a1': np.mean(posteriors)
+            })
 
-results_df = pd.DataFrame(results)
+    results_df = pd.DataFrame(results)
 
-fig, ax = plt.subplots(figsize=(10, 6))
-sns.lineplot(x='contingency', y='posterior_a1', hue='phase',
-             marker='o', data=results_df, ax=ax)
-ax.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\ntraining=" + str(training), transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
-ax.set_xlabel('Contingency')
-ax.set_ylabel('Posterior probability of action 1')
-ax.set_title('Training vs degraded response across contingencies - Forgetting effects')
-filename = f"degradation_diff_contingencies_phi_{phi}_theta_{theta}_training_{training}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+    fig, ax = plt.subplots(figsize=(10, 6))
+    sns.lineplot(x='contingency', y='posterior_a1', hue='phase',
+                marker='o', data=results_df, ax=ax)
+    ax.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\ntraining=" + str(training), transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    ax.set_xlabel('Contingency')
+    ax.set_ylabel('Posterior probability of action 1')
+    ax.set_title('Training vs degraded response across contingencies - Forgetting effects')
+    filename = f"degradation_diff_contingencies_phi_{phi}_theta_{theta}_training_{training}_forget_{forget}.png"
+    plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+    plt.show()
+    return fig
 
 
 
@@ -127,64 +128,71 @@ plt.show()
 This plot compares their results on OCD (strong habitual tendencies) vs. Control (weak) habit learners. 
 Our model implements this through changing phi and theta (learning inertia). 
 
-Change the parameters here. 
 Vary the learning inertia in dictionary "learn_type".
 """
-#-------
-training = 100
-n = 400
-after_trials = training + 40  #trial after degradation has kicked in
-forget = None
-#------
-
-learn_type = {
- 'OCD - fast habit learner': {'phi': 5, 'theta': 0.5}, 
- 'CTL - slow habit learner': {'phi': 5, 'theta': 30}
-}
+def deg_habit_learner(
+        training = 100,
+        n = 400,
+        after_trials = 140, #trial after degradation has kicked in
+        forget = None):
 
 
-results = []
-for cond in contingencies:
-    for learner_name, par in learn_type.items():
-        phi = par['phi']
-        theta = par['theta']
-        
-        posteriors = []
-        for pp in range(n):
-            data_i = simulate_forget(degradation=True, reversal=False, devaluation=False, training=training, 
-                                     phi_value=phi, theta_value=theta, 
-                                     trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], 
-                                     forget_window=forget, deterministic=True)
-            row = next(row for row in data_i if row['i'] == after_trials)
-            posteriors.append(row['posterior_a1'])
+    learn_type = {
+    'OCD - fast habit learner': {'phi': 5, 'theta': 0.5}, 
+    'CTL - slow habit learner': {'phi': 5, 'theta': 30}
+    }
 
-        results.append({
-            'contingency': cond['name'],
-            'learner': learner_name,
-            'posterior_a1': np.mean(posteriors)
-        })
 
-results_df = pd.DataFrame(results)
+    results = []
+    for cond in contingencies():
+        for learner_name, par in learn_type.items():
+            phi = par['phi']
+            theta = par['theta']
+            
+            posteriors = []
+            for pp in range(n):
+                data_i = simulate_forget(degradation=True, reversal=False, devaluation=False, training=training, 
+                                        phi_value=phi, theta_value=theta, 
+                                        trials=after_trials + 1, p_oa_deg=cond['p_oa_deg'], p_oa=cond['p_oa'], 
+                                        forget_window=forget, deterministic=True)
+                row = next(row for row in data_i if row['i'] == after_trials)
+                posteriors.append(row['posterior_a1'])
 
-fig, ax = plt.subplots(figsize=(8, 6))
-sns.lineplot(x='contingency', y='posterior_a1', hue='learner',
-             marker='o', data=results_df, ax=ax,
-             palette={'OCD - fast habit learner': 'red', 'CTL - slow habit learner': 'blue'})
-o_phi = learn_type['OCD - fast habit learner']['phi']
-o_theta = learn_type['OCD - fast habit learner']['theta']
-c_phi = learn_type['CTL - slow habit learner']['phi']
-c_theta = learn_type['CTL - slow habit learner']['theta']
-info_text = (
-    f"OCD (rigid): Phi = {o_phi}, Theta = {o_theta}\n" 
-    f"CTL (flexible): Phi = {c_phi}, Theta = {c_theta}\n"
-    f"n = {n}\ntraining = {training}\nforget = {forget}"
-)
-ax.text(0.98, 0.98, info_text, transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
-ax.set_xlabel('Contingency')
-ax.set_ylabel('Posterior probability of action 1')
-ax.set_title('OCD (strong habit) vs CTL (weak habit) - Degraded response across contingencies')
-filename = f"degradation_habit_phi_{phi}_theta_{theta}_training_{training}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+            results.append({
+                'contingency': cond['name'],
+                'learner': learner_name,
+                'posterior_a1': np.mean(posteriors)
+            })
 
+    results_df = pd.DataFrame(results)
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    sns.lineplot(x='contingency', y='posterior_a1', hue='learner',
+                marker='o', data=results_df, ax=ax,
+                palette={'OCD - fast habit learner': 'red', 'CTL - slow habit learner': 'blue'})
+    o_phi = learn_type['OCD - fast habit learner']['phi']
+    o_theta = learn_type['OCD - fast habit learner']['theta']
+    c_phi = learn_type['CTL - slow habit learner']['phi']
+    c_theta = learn_type['CTL - slow habit learner']['theta']
+    info_text = (
+        f"OCD (rigid): Phi = {o_phi}, Theta = {o_theta}\n" 
+        f"CTL (flexible): Phi = {c_phi}, Theta = {c_theta}\n"
+        f"n = {n}\ntraining = {training}\nforget = {forget}"
+    )
+    ax.text(0.98, 0.98, info_text, transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    ax.set_xlabel('Contingency')
+    ax.set_ylabel('Posterior probability of action 1')
+    ax.set_title('OCD (strong habit) vs CTL (weak habit) - Degraded response across contingencies')
+    filename = f"degradation_habit_phi_{phi}_theta_{theta}_training_{training}_forget_{forget}.png"
+    plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+    plt.show()
+    return fig
+
+def main():
+    deg_diff_contincengies()
+    deg_habit_learner()
+
+
+if __name__ == "__main__":
+    main()
 

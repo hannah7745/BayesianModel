@@ -47,139 +47,139 @@ from utils import task_config
 This is a more detailed simulation in order to inspect the posterior and the actual action and outcome executed.
 """
 
-#-------
-task = 'Degradation' #either "Degradation", "Omission", "Devaluation" or "Reversal"
-training = 50
-trials = training + 150
-forget = None
-#------- 
-
-task_conditions = task_config(task)
-deg = task_conditions["deg"]
-dev = task_conditions["dev"]
-rev = task_conditions["rev"]
-cont_deg = task_conditions["p_oa_deg"]
-cont = task_conditions["p_oa"]
-eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
-
-data = pd.DataFrame()
-for pp in range(200):
-    data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, 
-                           eta_table=eta_val, training=training, trials=trials,
-                           p_oa_deg=cont_deg, p_oa=cont, 
-                           forget_window=forget, deterministic=True)
-    data_i = pd.DataFrame(data_i)
-    data_i['pp'] = pp
-    data_i['type'] = 'combined'
-    data = pd.concat((data, data_i))
-
-    data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, vf=False, 
-                      eta_table=eta_val, training=training, trials=trials, forget_window=forget, deterministic=True)
-    data_i = pd.DataFrame(data_i)
-    data_i['pp'] = pp
-    data_i['type'] = 'value-based'
-    data = pd.concat((data, data_i))
-
-fig, (ax1, ax2, ax3) = plt.subplots(3, 1, sharex=True, figsize=(10, 8))
-fig.suptitle(task, fontsize=16, fontweight='bold')
-
-#Posterior curves
-#change y to posterior_a0 to see other action!
-sns.lineplot(x='i', y='posterior_a1', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax1)
-ax1.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
-ax1.set_xlabel('Trial')
-ax1.set_ylabel('Posterior Probability')
-ax1.legend()
-#Action Selection
-sns.lineplot(x='i', y='a', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax2)
-ax2.set_xlabel('Trial')
-ax2.set_ylabel('Action Selection')
-ax2.legend()
-#Outcome proportion
-sns.lineplot(x='i', y='o', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax3)
-#ax3.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
-ax3.axhline(y=1, color='green', linestyle='-', label='o_goal')
-ax3.set_xlabel('Trial')
-ax3.set_ylabel('Proportion of outcome')
-ax3.legend()
-plt.tight_layout()
-filename = f"simulations_detailed_posterior_{task}_training_{training}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+def simulations_detailed_posterior(
+        task = 'Degradation', #either "Degradation", "Omission", "Devaluation" or "Reversal"
+        training = 50,
+        trials = 200,
+        forget = None):
 
 
+    task_conditions = task_config(task)
+    deg = task_conditions["deg"]
+    dev = task_conditions["dev"]
+    rev = task_conditions["rev"]
+    cont_deg = task_conditions["p_oa_deg"]
+    cont = task_conditions["p_oa"]
+    eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
 
-# %%
+    data = pd.DataFrame()
+    for pp in range(200):
+        data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, 
+                            eta_table=eta_val, training=training, trials=trials,
+                            p_oa_deg=cont_deg, p_oa=cont, 
+                            forget_window=forget, deterministic=True)
+        data_i = pd.DataFrame(data_i)
+        data_i['pp'] = pp
+        data_i['type'] = 'combined'
+        data = pd.concat((data, data_i))
+
+        data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, vf=False, 
+                        eta_table=eta_val, training=training, trials=trials, forget_window=forget, deterministic=True)
+        data_i = pd.DataFrame(data_i)
+        data_i['pp'] = pp
+        data_i['type'] = 'value-based'
+        data = pd.concat((data, data_i))
+
+    fig, (ax1, ax2, ax3) = plt.subplots(3, 1, sharex=True, figsize=(10, 8))
+    fig.suptitle(task, fontsize=16, fontweight='bold')
+
+    #Posterior curves
+    #change y to posterior_a0 to see other action!
+    sns.lineplot(x='i', y='posterior_a1', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax1)
+    ax1.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
+    ax1.set_xlabel('Trial')
+    ax1.set_ylabel('Posterior Probability')
+    ax1.legend()
+    #Action Selection
+    sns.lineplot(x='i', y='a', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax2)
+    ax2.set_xlabel('Trial')
+    ax2.set_ylabel('Action Selection')
+    ax2.legend()
+    #Outcome proportion
+    sns.lineplot(x='i', y='o', data=data, hue='type', estimator='mean', errorbar='sd', ax=ax3)
+    #ax3.axvline(x=data['training'].iloc[0], color='red', linestyle='--', label='Degradation')
+    ax3.axhline(y=1, color='green', linestyle='-', label='o_goal')
+    ax3.set_xlabel('Trial')
+    ax3.set_ylabel('Proportion of outcome')
+    ax3.legend()
+    plt.tight_layout()
+    filename = f"simulations_detailed_posterior_{task}_training_{training}_forget_{forget}.png"
+    plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+    plt.show()
+    return fig
+
+
+
+
 """
 This simulates the model with different training durations (pre-task) and plots the data starting from post-task.
 
 The effect of learning and adapation can be seen in the different curves.
 """
 
-#------
-task = "Devaluation" #either "Degradation", "Omission", "Devaluation" or "Reversal"
-phi = .5
-theta = .5
-n = 300
-trials = 400
-forget = None #numbers or None
-vf_system = True #set this to False to simulate the goal-directed system -> if True, we look at the combined system
-#------
+def simulations_training_durations(
+        task = "Devaluation", #either "Degradation", "Omission", "Devaluation" or "Reversal"
+        phi = .5,
+        theta = .5,
+        n = 300,
+        trials = 400,
+        forget = None, #numbers or None
+        vf_system = True): #set this to False to simulate the goal-directed system -> if True, we look at the combined system
 
-task_conditions = task_config(task)
-deg = task_conditions["deg"]
-dev = task_conditions["dev"]
-rev = task_conditions["rev"]
-cont_deg = task_conditions["p_oa_deg"]
-cont = task_conditions["p_oa"]
+    task_conditions = task_config(task)
+    deg = task_conditions["deg"]
+    dev = task_conditions["dev"]
+    rev = task_conditions["rev"]
+    cont_deg = task_conditions["p_oa_deg"]
+    cont = task_conditions["p_oa"]
 
-eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
+    eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
 
 
-data_training = pd.DataFrame()
+    data_training = pd.DataFrame()
 
-if vf_system: system = 'combined'
-else: system = 'value-based'
+    if vf_system: system = 'combined'
+    else: system = 'value-based'
 
-for training in [5, 10, 20, 50, 80]: 
-    for pp in range(n):
-            data_i = simulate_forget(degradation=deg, 
-                                   devaluation=dev, 
-                                   vf=vf_system, reversal=rev,
-                                   training=training, trials=trials, 
-                                   eta_table=eta_val, phi_value=phi, theta_value=theta, 
-                                   p_oa_deg=np.array([.75, .5]),
-                                   p_oa=np.array([0, .5]),
-                                   forget_window=forget)
-            data_i = pd.DataFrame(data_i)
-            data_i['pp'] = pp
-            data_i['type'] = 'value-based'
-            data_i['training'] = training
-            data_training = pd.concat((data_training, data_i))
+    for training in [5, 10, 20, 50, 80]: 
+        for pp in range(n):
+                data_i = simulate_forget(degradation=deg, 
+                                    devaluation=dev, 
+                                    vf=vf_system, reversal=rev,
+                                    training=training, trials=trials, 
+                                    eta_table=eta_val, phi_value=phi, theta_value=theta, 
+                                    p_oa_deg=np.array([.75, .5]),
+                                    p_oa=np.array([0, .5]),
+                                    forget_window=forget)
+                data_i = pd.DataFrame(data_i)
+                data_i['pp'] = pp
+                data_i['type'] = 'value-based'
+                data_i['training'] = training
+                data_training = pd.concat((data_training, data_i))
 
-#Filter for post-training data
-data_training_post = data_training[data_training['i'] > data_training['training']].copy()
-#start at 0
-data_training_post['relative_time'] = data_training_post['i'] - data_training_post['training']
+    #Filter for post-training data
+    data_training_post = data_training[data_training['i'] > data_training['training']].copy()
+    data_training_post['relative_time'] = data_training_post['i'] - data_training_post['training']
 
-fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
-fig.suptitle(f'{task}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
-#sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
-sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', ax=ax1)
-ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
-ax1.set_xlabel('Trials After Training')
-ax1.set_ylabel('Posterior Probability of action 1')
-ax1.legend(title='Training Duration')
-ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
-plt.tight_layout()
-filename = f"simulations_training_durations_{task}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
-
+    fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
+    fig.suptitle(f'{task}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
+    #sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
+    sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', ax=ax1)
+    ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
+    ax1.set_xlabel('Trials After Training')
+    ax1.set_ylabel('Posterior Probability of action 1')
+    ax1.legend(title='Training Duration')
+    ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    plt.tight_layout()
+    filename = f"simulations_training_durations_{task}_forget_{forget}.png"
+    plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+    plt.show()
+    return fig
 
 
 
-# %% 
+
+
 """
 This simulates the model with different phis (likelihood inertia) or thetas (prior inertia) 
 (pre-task) and plots the data starting from post-task.
@@ -187,54 +187,60 @@ This simulates the model with different phis (likelihood inertia) or thetas (pri
 The effect of learning and adapation can be seen in the different curves.
 """
 
-#------
-changed_val = 'phi' #change the value here that should be iterated
-fixed = .5 #fixed start of other parameter that is not changed
-task = "Devaluation" #either "Degradation", "Omission", "Devaluation" or "Reversal"
-training = 100
-trials = training + 100
-n = 300
-forget = None
-eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
-#eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
-#------
+def simulations_diff_phi_theta(
+        changed_val = 'phi', #change the value here that should be iterated
+        fixed = .5, #fixed start of other parameter that is not changed
+        task = "Devaluation", #either "Degradation", "Omission", "Devaluation" or "Reversal"
+        training = 100,
+        trials = 200,
+        n = 300,
+        forget = None,
+        eta = np.array([[1, 1], [1, 1]], dtype=float)): #this is satiety
+        #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
 
-task_conditions = task_config(task)
-deg = task_conditions["deg"]
-dev = task_conditions["dev"]
-rev = task_conditions["rev"]
-cont_deg = task_conditions["p_oa_deg"]
-cont = task_conditions["p_oa"]
-eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
-
-
-fig, ax = plt.subplots(figsize=(10, 5))
-
-for val in [0.5, 5.0, 9.0, 15, 30]:
-    curves = []
-    for _ in range(n):
-        if changed_val == 'phi':
-            data = pd.DataFrame(simulate_forget(
-             devaluation=dev, degradation= deg, reversal=rev, phi_value=val, theta_value=fixed, 
-             training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
-        else:
-            data = pd.DataFrame(simulate_forget(
-             devaluation=dev, degradation=deg, reversal=rev, phi_value=fixed, theta_value=val, 
-             training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
-        curves.append(data['posterior_a1'].values)
-    mean_curve = np.mean(curves, axis=0)
-    if changed_val == 'phi': ax.plot(mean_curve, label=f'phi={val}')
-    if changed_val == 'theta': ax.plot(mean_curve, label=f'theta={val}')
-
-ax.axvline(training, color='r', linestyle='--', label='training end')
-ax.set_xlabel('Trial')
-ax.set_ylabel('Mean posterior a=1')
-if changed_val == 'phi': ax.set_title(f'{task}: Mean learning curves of phi (n={n}) - combined')
-elif changed_val == 'theta': ax.set_title(f'{task}: Mean learning curves of theta (n={n}) - combined')
-ax.legend()
-filename = f"simulations_diff_phi_theta_{task}_training_{training}_forget_{forget}.png"
-plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
-plt.show()
+    task_conditions = task_config(task)
+    deg = task_conditions["deg"]
+    dev = task_conditions["dev"]
+    rev = task_conditions["rev"]
+    cont_deg = task_conditions["p_oa_deg"]
+    cont = task_conditions["p_oa"]
+    eta_val = np.array([[1, 1], [1, 1]], dtype=float)  
 
 
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    for val in [0.5, 5.0, 9.0, 15, 30]:
+        curves = []
+        for _ in range(n):
+            if changed_val == 'phi':
+                data = pd.DataFrame(simulate_forget(
+                devaluation=dev, degradation= deg, reversal=rev, phi_value=val, theta_value=fixed, 
+                training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
+            else:
+                data = pd.DataFrame(simulate_forget(
+                devaluation=dev, degradation=deg, reversal=rev, phi_value=fixed, theta_value=val, 
+                training=training, trials=trials, eta_table=eta, forget_window=forget, deterministic=True))
+            curves.append(data['posterior_a1'].values)
+        mean_curve = np.mean(curves, axis=0)
+        if changed_val == 'phi': ax.plot(mean_curve, label=f'phi={val}')
+        if changed_val == 'theta': ax.plot(mean_curve, label=f'theta={val}')
+
+    ax.axvline(training, color='r', linestyle='--', label='training end')
+    ax.set_xlabel('Trial')
+    ax.set_ylabel('Mean posterior a=1')
+    if changed_val == 'phi': ax.set_title(f'{task}: Mean learning curves of phi (n={n}) - combined')
+    elif changed_val == 'theta': ax.set_title(f'{task}: Mean learning curves of theta (n={n}) - combined')
+    ax.legend()
+    filename = f"simulations_diff_phi_theta_{task}_training_{training}_forget_{forget}.png"
+    plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+    plt.show()
+    return fig
+
+def main():
+    simulations_detailed_posterior()
+    simulations_training_durations()
+    simulations_diff_phi_theta()
+
+if __name__ == "__main__":
+    main()
 
