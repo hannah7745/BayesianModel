@@ -1,4 +1,4 @@
-## Generative Bayesian Action Inference Model
+## Generative Bayesian Inference Model
 
 This repository is intended to accompany a bachelor thesis, and contains the implementation of the model, together with the simulation scripts to reproduce the reported results.
 
