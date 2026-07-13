@@ -56,7 +56,7 @@ def main():
     #simulations_diff_phi_theta()
 
     #exp_manipulations_reversal()
-    #exp_manipulations_overtraining()
+    exp_manipulations_overtraining(task="Devaluation")
     #exp_manipulations_lesions()
 
     #deg_diff_contincengies()
@@ -68,10 +68,10 @@ def main():
     #supp_model()
     #supp_posterior()
 
-    #parameter_recovery_plot()
+    #parameter_recovery_plot(RECOVER="theta", task="Omission")
     #model_recovery_plot()
 
-    info_theory(task="Devaluation")
+    #info_theory(task="Devaluation")
 
 
 if __name__ == "__main__":

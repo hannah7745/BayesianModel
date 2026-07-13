@@ -131,8 +131,15 @@ def exp_manipulations_overtraining(
     ax.set_xlabel('Number of trials in training phase')
     ax.set_ylabel('Posterior probability of action 1/Probability of press')
     ax.set_title(f'{task}: Overtraining effects on posterior a1')
-    ax.text(0.80, 0.90, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget), 
-            transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    ax.text(
+        0.98, 0.02,
+        "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget),
+        transform=ax.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=9,
+        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
+    )
     filename = f"exp_manipulations_overtraining_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
     plt.show()

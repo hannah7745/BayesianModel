@@ -120,7 +120,7 @@ def parameter_recovery_plot(
         task = "Devaluation", #either "Degradation", "Omission", "Devaluation", "Reversal" or "No Task"
         recover_end = 12, #upper bound of recovery
         n = 250, #the amount of simulations. Be aware that the code takes quite some time with increasing simulations.
-        training = 20,
+        training = 25,
         trials_num = 180,
         fixed = .5, #the value at which the other parameters is fixed.
         forget = None,
@@ -162,8 +162,8 @@ def parameter_recovery_plot(
     ax.plot([min_v, max_v], [min_v, max_v], 'r--', label='Ideal')
     ax.set_xlabel(f"True {RECOVER}")
     ax.set_ylabel(f"Recovered {RECOVER}")
-    if RECOVER == 'phi': ax.text(0.8, 0.9, "Theta = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='top')
-    elif RECOVER == 'theta': ax.text(0.8, 0.9, "Phi = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='top')
+    #if RECOVER == 'phi': ax.text(0.8, 0.9, "Theta = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='top')
+    #elif RECOVER == 'theta': ax.text(0.8, 0.9, "Phi = " + str(fixed) + "\nn = " + str(n) + "\ntraining = " + str(training) + "\ntrials = " + str(trials_num), transform=ax.transAxes, verticalalignment='top')
     if task == "Degradation": ax.set_title("Parameter Recovery (Post-Training) - Degradation")
     if task == "Devaluation": ax.set_title("Parameter Recovery (Post-Training) - Devaluation")
     if task == "Reversal": ax.set_title("Parameter Recovery (Post-Training) - Reversal")

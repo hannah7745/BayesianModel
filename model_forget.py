@@ -90,6 +90,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         if deterministic:
             o = a
 
+        #only in degradation:
         if degradation and i > training:
             p1 = p_oa_deg[1]  # p_o_given_a1_deg
             p0 = p_oa_deg[0]  # p_o_given_a0_deg
