@@ -72,13 +72,13 @@ def supp_model(
 
     data = pd.concat(data, ignore_index=True)
 
-    fig, ax = plt.subplots(figsize=(10, 6))
+    fig, ax = plt.subplots(figsize=(6, 3))
     sns.lineplot(x='i',y='posterior_a1', hue='system', data=data,estimator='mean', ax=ax,
-        palette={'combined': 'grey', 'vf-only': 'blue', 'vb-only': 'red'})
-    ax.axvline(training, color='red', linestyle='--', label='Training end')
+        palette={'combined': 'grey', 'vf-only': 'darkblue', 'vb-only': 'darkred'})
+    #ax.axvline(training, color='red', linestyle='--', label='Training end')
     ax.set_xlabel('Trial')
-    ax.set_ylabel('Posterior probability of action 1')
-    ax.set_title('Comparing systems - Forgetting effects')
+    ax.set_ylabel('Posterior a=1')
+    ax.set_title('Comparing Systems')
     ax.legend(title='System')
     plt.tight_layout()
     filename = f"supplementary_model_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
@@ -151,7 +151,7 @@ def supp_posterior(
     fig.suptitle(f'{task.capitalize()} - combined system', fontsize=16, fontweight='bold')
     sns.lineplot(x='i', y='value', hue='Probabilities', style='type', data=data_long, ax=ax1)
     ax1.axvline(x=training, color='red', linestyle='--', label=task.capitalize())
-    ax1.set_ylabel('Posterior probability in combined model')
+    ax1.set_ylabel('Posterior Probability in Combined Model')
     ax1.text(0.90, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget), 
             transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
     ax1.set_xlabel('Trials')

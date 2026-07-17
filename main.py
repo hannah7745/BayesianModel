@@ -55,23 +55,23 @@ def main():
     #simulations_training_durations(task="Degradation", vf_system=False)
     #simulations_diff_phi_theta()
 
-    #exp_manipulations_reversal()
-    exp_manipulations_overtraining(task="Devaluation")
+    #exp_manipulations_reversal(training=50)
+    #exp_manipulations_overtraining(task="Degradation")
     #exp_manipulations_lesions()
 
     #deg_diff_contincengies()
-    #deg_habit_learner()
+    deg_habit_learner(training=50)
 
-    #canon_results(inc_valued=False)
+    #canon_results(inc_valued=False, task="Devaluation", probe_offset=30) 
     #canon_results_learner()
 
     #supp_model()
     #supp_posterior()
 
-    #parameter_recovery_plot(RECOVER="theta", task="Omission")
-    #model_recovery_plot()
+    #parameter_recovery_plot(RECOVER="phi", task="Devaluation")
+    #model_recovery_plot(task="Reversal")
 
-    #info_theory(task="Devaluation")
+    #info_theory(task="Reversal") 
 
 
 if __name__ == "__main__":

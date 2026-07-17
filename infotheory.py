@@ -114,7 +114,7 @@ def info_theory(
     fig.suptitle(f'Information Theory Analysis - ' + f' {task} ' + '- Forgetting Trial Window: ' f'{forget}', fontsize=16, fontweight='bold')
 
     plt.tight_layout()
-    filename = f"info_theory_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+    filename = f"info_theory_{task}_training_{training}_phi_{phi}_theta_{theta}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
     plt.show()
     return fig 

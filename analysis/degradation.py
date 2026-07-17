@@ -40,13 +40,13 @@ Two different plots follow that use the function/list "contingencies".
 def contingencies():
     contingencies = [
         {
-            'name': 'deltap_minus_0.4',
+            'name': 'deltap_neg_0.4',
             'deltap': -0.4,
             'p_oa_deg': np.array([0.95, 0.55]),
             'p_oa': np.array([0.0, 0.55])
         },
         {
-            'name': 'deltap_minus_0.2',
+            'name': 'deltap_neg_0.2',
             'deltap': -0.2,
             'p_oa_deg': np.array([0.95, 0.75]),
             'p_oa': np.array([0.0, 0.75])
@@ -138,8 +138,8 @@ def deg_habit_learner(
 
 
     learn_type = {
-    'OCD - fast habit learner': {'phi': 5, 'theta': 0.5}, 
-    'CTL - slow habit learner': {'phi': 5, 'theta': 30}
+    'Fast Habit Learner': {'phi': 5, 'theta': 0.5}, 
+    'Slow Habit Learner': {'phi': 5, 'theta': 30}
     }
 
 
@@ -169,20 +169,20 @@ def deg_habit_learner(
     fig, ax = plt.subplots(figsize=(8, 6))
     sns.lineplot(x='contingency', y='posterior_a1', hue='learner',
                 marker='o', data=results_df, ax=ax,
-                palette={'OCD - fast habit learner': 'red', 'CTL - slow habit learner': 'blue'})
-    o_phi = learn_type['OCD - fast habit learner']['phi']
-    o_theta = learn_type['OCD - fast habit learner']['theta']
-    c_phi = learn_type['CTL - slow habit learner']['phi']
-    c_theta = learn_type['CTL - slow habit learner']['theta']
+                palette={'Fast Habit Learner': "#e3b023", 'Slow Habit Learner': "#13487d"})
+    o_phi = learn_type['Fast Habit Learner']['phi']
+    o_theta = learn_type['Fast Habit Learner']['theta']
+    c_phi = learn_type['Slow Habit Learner']['phi']
+    c_theta = learn_type['Slow Habit Learner']['theta']
     info_text = (
-        f"OCD (rigid): Phi = {o_phi}, Theta = {o_theta}\n" 
-        f"CTL (flexible): Phi = {c_phi}, Theta = {c_theta}\n"
+        f"Fast Habit, Low Inertia: Phi={o_phi}, Theta={o_theta}\n" 
+        f"Slow Habit, High Inertia: Phi={c_phi}, Theta={c_theta}\n"
         f"n = {n}\ntraining = {training}\nforget = {forget}"
     )
-    ax.text(0.98, 0.98, info_text, transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    ax.text(0.98, 0.02, info_text, transform=ax.transAxes, ha="right", va="bottom", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
     ax.set_xlabel('Contingency')
-    ax.set_ylabel('Posterior probability of action 1')
-    ax.set_title('OCD (strong habit) vs CTL (weak habit) - Degraded response across contingencies')
+    ax.set_ylabel('Posterior Probability of Action 1')
+    ax.set_title('Effect of Learning Inertia - Degraded Response Across Contingencies')
     filename = f"degradation_habit_phi_{phi}_theta_{theta}_training_{training}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
     plt.show()

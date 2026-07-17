@@ -46,12 +46,13 @@ reward in training (here, a0) as the "valued" condition.
 
 def canon_results(
         task = "Devaluation", #either "Degradation", "Devaluation", "Omission"
-        training_lengths = [20, 180],
+        training_lengths = [20, 200],
         phi = .5,
         theta = .5,
         n = 400,
         forget = None,
-        inc_valued = False):
+        inc_valued = False,
+        probe_offset = 10):
 
     if task == "Degradation" or task == "Omission": conditions = [
         {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
@@ -87,7 +88,7 @@ def canon_results(
                                     deterministic=True)
                 #Find row to measure data posterior
                 for row in data_i:
-                    if row['i'] == training + 10:
+                    if row['i'] == training + probe_offset:
                         posteriors_a1.append(row['posterior_a1'])
                         posteriors_a0.append(row['posterior_a0'])
                         break
@@ -105,15 +106,15 @@ def canon_results(
 
         plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
         fig, ax = plt.subplots(figsize=(4, 4))
-        sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#661406", "#2a1681",])
-        sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#661406", "#2a1681",], legend=False)
-        ax.set_xlabel('Trial phase')
+        sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#e3b023", "#13487d"])
+        sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#e3b023", "#13487d"], legend=False)
+        ax.set_xlabel('Trial Phase')
         ax.text(0.35, 0.35, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", 
                 transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
-        ax.set_ylabel('Posterior probability of action 1/Probability of press')
-        ax.set_title(f'{task}: Behavioral results')
+        ax.set_ylabel('Posterior Probability of Action 1')
+        ax.set_title(f'{task}: Behavioral Results')
         plt.savefig(FIGURES_DIR / "devaluation_plot.png", dpi=300, bbox_inches="tight")
-        filename = f"canon_results_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+        filename = f"canon_results_{task}_probe_{probe_offset}_phi_{phi}_theta_{theta}_forget_{forget}.png"
         plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
         plt.show()
         return fig
@@ -127,7 +128,7 @@ def canon_results(
             action_labels = {'valued (a0)': '\'non-degraded\' a0', 'devalued (a1)': '\'degraded\' a1'}
 
         fig, axes = plt.subplots(1, 2, figsize=(7, 4), sharey=True)
-        fig.suptitle(f'{task}: Behavioral results', fontsize=13)
+        fig.suptitle(f'{task}: Behavioral Results', fontsize=13)
 
         colors = {training_lengths[0]: '#661406', training_lengths[1]: '#2a1681'}
         markers = {training_lengths[0]: 'o', training_lengths[1]: 's'}
@@ -150,7 +151,7 @@ def canon_results(
         axes[0].set_ylabel('Posterior probability of press', fontsize=10)
         axes[1].legend(title='training', fontsize=9)
         plt.tight_layout()
-        filename = f"canon_results_valued_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+        filename = f"canon_results_valued_{task}_phi_{phi}_theta_{theta}_forget_{forget}_probe_{probe_offset}.png"
         plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
         plt.show()
         return fig
@@ -170,7 +171,8 @@ def canon_results_learner(
         phi = .5,
         theta = .5,
         n = 400,
-        forget = None):
+        forget = None,
+        probe_offset = 10):
 
     learn_type = {
     'strong habit learner': {'phi': 2, 'theta': 0.5}, 
@@ -217,7 +219,7 @@ def canon_results_learner(
                                     deterministic=True)
                 #Find row to measure data posterior
                 for row in data_i:
-                    if row['i'] == training + 10:
+                    if row['i'] == training + probe_offset:
                         posteriors_a1.append(row['posterior_a1'])
                         posteriors_a0.append(row['posterior_a0'])
                         break

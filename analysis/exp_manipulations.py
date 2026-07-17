@@ -55,7 +55,7 @@ def exp_manipulations_reversal(
 
     eta = np.array([[1, 1], [1, 1]], dtype=float) #this is satiety
     #eta = np.array([[1, 99], [99, 1]], dtype=float) #aversion
-    fig, ax = plt.subplots(figsize=(10, 3))
+    fig, ax = plt.subplots(figsize=(8, 2))
     #------
     curves_a0 = []
     curves_a1 = []
@@ -69,14 +69,17 @@ def exp_manipulations_reversal(
         #curves_a1.append(data['p_a1'].values)
     mean_curve_a0 = np.mean(curves_a0, axis=0)
     mean_curve_a1 = np.mean(curves_a1, axis=0)
-    ax.plot(mean_curve_a0, label=f'phi={phi}, theta={theta} (a=0)', color='#d6604d')
-    ax.plot(mean_curve_a1, label=f'phi={phi}, theta={theta} (a=1)', color='#2166ac')
+    ax.plot(mean_curve_a0, label=f'φ={phi}, θ={theta} (a=0)', color="#e3b023")
+    ax.plot(mean_curve_a1, label=f'φ={phi}, θ={theta} (a=1)', color="#13487d")
     ax.set_xlabel('Trial')
-    ax.set_ylabel('Choice probability')
+    ax.set_ylabel('Posterior p(a|s,o)')
     ax.axvline(training, color='#808080', linestyle='--', label='training end')
-    ax.set_title(f'{task.capitalize()}: Choice probability')
+    if forget is not None:
+        ax.set_title(f'{task.capitalize()}: Choice Probability (Forget={forget})')
+    else:
+        ax.set_title(f'{task.capitalize()}: Choice Probability')
     ax.legend()
-    filename = f"exp_manipulations_reversal_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
+    filename = f"exp_manipulations_reversal_{task}_training_{training}_phi_{phi}_theta_{theta}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
     plt.show()
     return fig
@@ -126,11 +129,12 @@ def exp_manipulations_overtraining(
 
     results_df = pd.DataFrame(results)
 
-    fig, ax = plt.subplots(figsize=(8, 5))
-    sns.lineplot(x='training', y='posterior_a1', hue='condition', data=results_df, ax=ax)
-    ax.set_xlabel('Number of trials in training phase')
-    ax.set_ylabel('Posterior probability of action 1/Probability of press')
-    ax.set_title(f'{task}: Overtraining effects on posterior a1')
+    fig, ax = plt.subplots(figsize=(5, 3))
+    sns.lineplot(x='training', y='posterior_a1', hue='condition', data=results_df, ax=ax,
+                 palette=["#e3b023", "#13487d"])
+    ax.set_xlabel('Number of Trials in Training Phase')
+    ax.set_ylabel('Posterior Probability a=1')
+    ax.set_title(f'{task}: Overtraining Effects')
     ax.text(
         0.98, 0.02,
         "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget=" + str(forget),
