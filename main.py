@@ -60,7 +60,7 @@ def main():
     #exp_manipulations_lesions()
 
     #deg_diff_contincengies()
-    deg_habit_learner(training=50)
+    #deg_habit_learner(training=50)
 
     #canon_results(inc_valued=False, task="Devaluation", probe_offset=30) 
     #canon_results_learner()
@@ -71,7 +71,7 @@ def main():
     #parameter_recovery_plot(RECOVER="phi", task="Devaluation")
     #model_recovery_plot(task="Reversal")
 
-    #info_theory(task="Reversal") 
+    info_theory(task="No Task") 
 
 
 if __name__ == "__main__":
