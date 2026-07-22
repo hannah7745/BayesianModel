@@ -98,10 +98,10 @@ They tested effects of omission and devaluation.
 
 def exp_manipulations_overtraining(
         task = "Devaluation", #Either "Degradation", "Omission", "Devaluation" or "Reversal"
-        training_lengths = np.arange(5, 120, 5),
+        training_lengths = np.arange(5, 100, 5),
         phi = .5,
         theta = .5,
-        n = 200,
+        n = 150,
         forget = None):
 
     conditions = task_conditions(task)
@@ -125,13 +125,19 @@ def exp_manipulations_overtraining(
                         posteriors.append(row['posterior_a1'])
                         break
             avg_posterior = np.mean(posteriors)
-            results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior})
+            sd_posterior = np.std(posteriors, ddof=1) if len(posteriors) > 1 else 0.0
+            sem_posterior = sd_posterior / np.sqrt(len(posteriors)) if len(posteriors) > 1 else 0.0
+            results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior,
+                            'posterior_sd': sd_posterior, 'posterior_sem': sem_posterior})
 
     results_df = pd.DataFrame(results)
 
     fig, ax = plt.subplots(figsize=(5, 3))
-    sns.lineplot(x='training', y='posterior_a1', hue='condition', data=results_df, ax=ax,
-                 palette=["#e3b023", "#13487d"])
+    for cond_name, color in zip(results_df['condition'].unique(), ["#13487d", "#e3b023"]):
+        cond_df = results_df[results_df['condition'] == cond_name]
+        ax.errorbar(cond_df['training'], cond_df['posterior_a1'], yerr=cond_df['posterior_sd'],
+                    fmt='-o', color=color, label=cond_name, capsize=3, markersize=4)
+    ax.legend(title='condition')
     ax.set_xlabel('Number of Trials in Training Phase')
     ax.set_ylabel('Posterior Probability a=1')
     ax.set_title(f'{task}: Overtraining Effects')

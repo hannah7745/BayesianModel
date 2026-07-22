@@ -141,15 +141,15 @@ def simulations_training_durations(
     if vf_system: system = 'combined'
     else: system = 'value-based'
 
-    for training in [5, 10, 20, 50, 80]: 
+    for training in [5, 10, 20, 50, 80, 200]: 
         for pp in range(n):
                 data_i = simulate_forget(degradation=deg, 
                                     devaluation=dev, 
                                     vf=vf_system, reversal=rev,
-                                    training=training, trials=trials, 
+                                    training=training, trials=trials+training, 
                                     eta_table=eta_val, phi_value=phi, theta_value=theta, 
-                                    p_oa_deg=np.array([.75, .5]),
-                                    p_oa=np.array([0, .5]),
+                                    p_oa_deg=cont_deg,
+                                    p_oa=cont,
                                     forget_window=forget)
                 data_i = pd.DataFrame(data_i)
                 data_i['pp'] = pp
@@ -165,11 +165,11 @@ def simulations_training_durations(
     fig.suptitle(f'{task}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
     #sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
     sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', ax=ax1)
-    ax1.axvline(x=1, color='red', linestyle='--', label='Training End')
+    ax1.axvline(x=1, color='grey', linestyle='--', label='Training End')
     ax1.set_xlabel('Trials After Training')
-    ax1.set_ylabel('Posterior Probability of action 1')
+    ax1.set_ylabel('Posterior Probability of Action 1')
     ax1.legend(title='Training Duration')
-    ax1.text(0.70, 0.95, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
+    ax1.text(0.9, 0.65, "Phi = " + str(phi) + "\nTheta = " + str(theta) + "\nn = " + str(n) + "\nForget = " + str(forget), transform=ax1.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
     plt.tight_layout()
     filename = f"simulations_training_durations_{task}_vf_{vf_system}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")

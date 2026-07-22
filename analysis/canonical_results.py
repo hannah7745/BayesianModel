@@ -45,14 +45,16 @@ reward in training (here, a0) as the "valued" condition.
 """
 
 def canon_results(
-        task = "Devaluation", #either "Degradation", "Devaluation", "Omission"
-        training_lengths = [20, 200],
-        phi = .5,
-        theta = .5,
-        n = 400,
-        forget = None,
-        inc_valued = False,
-        probe_offset = 10):
+    task = "Devaluation", #either "Degradation", "Devaluation", "Omission"
+    training_lengths = [20, 200],
+    phi = .5,
+    theta = .5,
+    n = 400,
+    forget = None,
+    inc_valued = False,
+    probe_offset = 5,
+    window = 7,
+    uncertainty = "sd"):
 
     if task == "Degradation" or task == "Omission": conditions = [
         {'name': 'Training', 'degradation': False, 'reversal': False, 'devaluation': False},
@@ -86,19 +88,37 @@ def canon_results(
                                     p_oa_deg=cont_deg, p_oa=cont,
                                     forget_window=forget, 
                                     deterministic=True)
-                #Find row to measure data posterior
+                #measure over a short window after training + probe_offset
+                probe_start = training + probe_offset
+                probe_end = probe_start + max(1, int(window))
+                vals_a1 = []
+                vals_a0 = []
                 for row in data_i:
-                    if row['i'] == training + probe_offset:
-                        posteriors_a1.append(row['posterior_a1'])
-                        posteriors_a0.append(row['posterior_a0'])
-                        break
+                    if probe_start <= row['i'] < probe_end:
+                        vals_a1.append(row['posterior_a1'])
+                        vals_a0.append(row['posterior_a0'])
+                #fallback to single probe if window no rows
+                if len(vals_a1) == 0:
+                    for row in data_i:
+                        if row['i'] == probe_start:
+                            vals_a1.append(row['posterior_a1'])
+                            vals_a0.append(row['posterior_a0'])
+                            break
+                #append per-model mean over the window
+                posteriors_a1.append(np.mean(vals_a1))
+                posteriors_a0.append(np.mean(vals_a0))
             avg_posterior_a1 = np.mean(posteriors_a1)
             avg_posterior_a0 = np.mean(posteriors_a0)
-            #results.append({'condition': cond['name'], 'training': training, 'posterior_a1': avg_posterior_a1, 'posterior_a0': avg_posterior_a0})
+            sd_posterior_a1 = np.std(posteriors_a1, ddof=1) if len(posteriors_a1) > 1 else 0.0
+            sd_posterior_a0 = np.std(posteriors_a0, ddof=1) if len(posteriors_a0) > 1 else 0.0
+            sem_posterior_a1 = sd_posterior_a1 / np.sqrt(len(posteriors_a1)) if len(posteriors_a1) > 1 else 0.0
+            sem_posterior_a0 = sd_posterior_a0 / np.sqrt(len(posteriors_a0)) if len(posteriors_a0) > 1 else 0.0
             results.append({'condition': cond['name'], 'training': training,
-                            'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
+                            'action': 'devalued (a1)', 'posterior': avg_posterior_a1,
+                            'posterior_sd': sd_posterior_a1, 'posterior_sem': sem_posterior_a1})
             results.append({'condition': cond['name'], 'training': training,
-                            'action': 'valued (a0)', 'posterior': np.mean(posteriors_a0)})
+                            'action': 'valued (a0)', 'posterior': avg_posterior_a0,
+                            'posterior_sd': sd_posterior_a0, 'posterior_sem': sem_posterior_a0})
 
     results_df = pd.DataFrame(results)
 
@@ -106,10 +126,14 @@ def canon_results(
 
         plot_df = results_df[results_df['action'] == 'devalued (a1)'].copy()
         fig, ax = plt.subplots(figsize=(4, 4))
-        sns.lineplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, markers=True, dashes=False, palette=["#e3b023", "#13487d"])
-        sns.scatterplot(x='condition', y='posterior', hue='training', data=plot_df, ax=ax, s=100, palette=["#e3b023", "#13487d"], legend=False)
+        colors = {training_lengths[0]: '#e3b023', training_lengths[1]: '#13487d'}
+        for training in training_lengths:
+            tr_df = plot_df[plot_df['training'] == training].copy()
+            yerr = tr_df['posterior_sem'] if uncertainty == 'sem' else tr_df['posterior_sd']
+            ax.errorbar(tr_df['condition'], tr_df['posterior'], yerr=yerr, fmt='o-', color=colors[training], linewidth=1.8, capsize=4, label=f'{training}-trial', alpha=0.9)
         ax.set_xlabel('Trial Phase')
-        ax.text(0.35, 0.35, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", 
+        ax.legend(title='training')
+        ax.text(0.35, 0.55, f"Phi = {phi}\nTheta = {theta}\nforget={forget}", 
                 transform=ax.transAxes, ha="right", va="top", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
         ax.set_ylabel('Posterior Probability of Action 1')
         ax.set_title(f'{task}: Behavioral Results')
@@ -139,10 +163,14 @@ def canon_results(
                 tr_df = cond_df[cond_df['training'] == training].set_index('action')
                 y = [tr_df.loc['valued (a0)', 'posterior'],
                     tr_df.loc['devalued (a1)', 'posterior']]
-                ax.plot(list(action_labels.values()), y,
-                        color=colors[training], marker=markers[training],
-                        label=f'{training}-trial', linewidth=1.5,
-                        linestyle='--' if training == training_lengths[0] else '-')
+                yerr = [tr_df.loc['valued (a0)', f'posterior_{uncertainty}'],
+                        tr_df.loc['devalued (a1)', f'posterior_{uncertainty}']]
+                ax.errorbar(list(action_labels.values()), y,
+                            yerr=yerr,
+                            color=colors[training], marker=markers[training],
+                            label=f'{training}-trial', linewidth=1.5,
+                            linestyle='--' if training == training_lengths[0] else '-',
+                            capsize=4)
             ax.set_title(cond_name, fontsize=11)
             ax.set_xlabel('outcome', fontsize=10)
             ax.set_xticks(list(action_labels.values()))
@@ -166,13 +194,14 @@ learner instead of extensive vs. limited training.
 """
 
 def canon_results_learner(
-        task = "Omission",  #either "Degradation", "Omission", "Devaluation" or "Reversal"
-        training = 20,
-        phi = .5,
-        theta = .5,
-        n = 400,
-        forget = None,
-        probe_offset = 10):
+    task = "Omission",  #either "Degradation", "Omission", "Devaluation" or "Reversal"
+    training = 20,
+    phi = .5,
+    theta = .5,
+    n = 400,
+    forget = None,
+    probe_offset = 10,
+    window = 1):
 
     learn_type = {
     'strong habit learner': {'phi': 2, 'theta': 0.5}, 
@@ -217,12 +246,22 @@ def canon_results_learner(
                                     p_oa_deg=cont_deg, p_oa=cont,
                                     forget_window=forget,
                                     deterministic=True)
-                #Find row to measure data posterior
+                probe_start = training + probe_offset
+                probe_end = probe_start + max(1, int(window))
+                vals_a1 = []
+                vals_a0 = []
                 for row in data_i:
-                    if row['i'] == training + probe_offset:
-                        posteriors_a1.append(row['posterior_a1'])
-                        posteriors_a0.append(row['posterior_a0'])
-                        break
+                    if probe_start <= row['i'] < probe_end:
+                        vals_a1.append(row['posterior_a1'])
+                        vals_a0.append(row['posterior_a0'])
+                if len(vals_a1) == 0:
+                    for row in data_i:
+                        if row['i'] == probe_start:
+                            vals_a1.append(row['posterior_a1'])
+                            vals_a0.append(row['posterior_a0'])
+                            break
+                posteriors_a1.append(np.mean(vals_a1))
+                posteriors_a0.append(np.mean(vals_a0))
             avg_posterior_a1 = np.mean(posteriors_a1)
             avg_posterior_a0 = np.mean(posteriors_a0)
             results.append({'condition': cond['name'],'learner': learner_name, 'action': 'devalued (a1)', 'posterior': np.mean(posteriors_a1)})
