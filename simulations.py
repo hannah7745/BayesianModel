@@ -162,7 +162,7 @@ def simulations_training_durations(
     data_training_post['relative_time'] = data_training_post['i'] - data_training_post['training']
 
     fig, ax1 = plt.subplots(1, 1, figsize=(10, 6))
-    fig.suptitle(f'{task}: Effect of Training Duration on Adaptation Speed - {system.capitalize()} system', fontsize=16, fontweight='bold')
+    fig.suptitle(f'{task}: Training Duration Effects on Adaptation - {system.capitalize()} system', fontsize=16, fontweight='bold')
     #sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', errorbar='sd', ax=ax1)
     sns.lineplot(x='relative_time', y='posterior_a1', data=data_training_post, hue='training', estimator='mean', ax=ax1)
     ax1.axvline(x=1, color='grey', linestyle='--', label='Training End')

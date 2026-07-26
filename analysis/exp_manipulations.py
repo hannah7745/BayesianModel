@@ -168,22 +168,22 @@ This plot corresponds to the depiction by Miller et al. (2019) (Figure 6 in thei
 
 def exp_manipulations_lesions(
         task = "Degradation", #either "Degradation", "Omission", "Reversal" or "Devaluation"
-        trials = 160,
-        n = 300,
+        trials = 450,
+        n = 250,
         phi = 0.5,
         theta = 0.5,
-        forget = 15):
+        forget = None):
 
 
     training_conditions = [
         ('Limited Training', 20),
-        ('Extensive Training', 120),
+        ('Extensive Training', 200),
     ]
 
     systems = [
-        ('vf-only-lesion GD', dict(vf=True, vb=False)),
-        ('combined-no lesion', dict(vf=True, vb=True)),
-        ('vb-only-lesion H', dict(vf=False, vb=True)),
+        ('vf/lesion GD', dict(vf=True, vb=False)),
+        ('combined/no lesion', dict(vf=True, vb=True)),
+        ('vb/lesion H', dict(vf=False, vb=True)),
     ]
 
     conditions = task_conditions(task)
@@ -209,21 +209,23 @@ def exp_manipulations_lesions(
                 df['pp'] = pp
                 df['system'] = label
                 df['training_condition'] = training_label
-                df['phase'] = df['i'].apply(lambda x: 'before' if x < training else 'after')
-                ###df = df[(df['phase'] == 'before') | (df['i'] < training + 5)]
+
+                before_measure = max(0, training - 1)
+                after_measure = training + 40
+                df['phase'] = np.where(df['i'] == before_measure, 'before', np.where(df['i'] == after_measure, 'after', None))
+                df = df[df['phase'].notna()].copy()
                 data.append(df)
 
     data = pd.concat(data, ignore_index=True)
 
     g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
-    g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase',
-                    hue_order=['before', 'after'],
-                    palette={'before': '#3A7DBF', 'after': '#E05C3A'})
-    g.add_legend(title='Phase', bbox_to_anchor=(1.02, 0.5), loc='center left')
+    g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase', hue_order=['before', 'after'], palette={'before': "#2267AC", 'after': "#B0103B"},
+        estimator=np.mean, errorbar='sd', capsize=0.08, errcolor='0.25', errwidth=1.2)
+    g.add_legend(title='Phase', bbox_to_anchor=(1.02, 1.0), loc='upper left')
     g.set_axis_labels('System', 'Posterior p(a=1)')
     g.set_titles(col_template='{col_name}')
     plt.suptitle(f'Lesion Simulation — {task}', y=1.02)
-    g.fig.subplots_adjust(right=0.82)
+    g.fig.subplots_adjust(right=0.80)
     plt.tight_layout()
     filename = f"exp_manipulations_lesions_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"
     plt.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")

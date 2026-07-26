@@ -133,7 +133,7 @@ Vary the learning inertia in dictionary "learn_type".
 def deg_habit_learner(
         training = 100,
         n = 400,
-        after_trials = 140, #trial after degradation has kicked in
+        after_trials = 60, #trial after degradation has kicked in
         forget = None):
 
 
@@ -158,18 +158,47 @@ def deg_habit_learner(
                 row = next(row for row in data_i if row['i'] == after_trials)
                 posteriors.append(row['posterior_a1'])
 
-            results.append({
+            results.extend({
                 'contingency': cond['name'],
                 'learner': learner_name,
-                'posterior_a1': np.mean(posteriors)
-            })
+                'posterior_a1': posterior
+            } for posterior in posteriors)
 
     results_df = pd.DataFrame(results)
+    summary_df = (
+        results_df.groupby(['contingency', 'learner'], as_index=False)['posterior_a1']
+        .agg(posterior_a1='mean')
+    )
+    summary_df['posterior_sd'] = (
+        results_df.groupby(['contingency', 'learner'])['posterior_a1']
+        .apply(lambda x: np.std(x, ddof=1) if len(x) > 1 else 0.0)
+        .to_numpy()
+    )
+
+    contingency_levels = [cond['name'] for cond in contingencies()]
+    summary_df['contingency'] = pd.Categorical(summary_df['contingency'], categories=contingency_levels, ordered=True)
+    summary_df = summary_df.sort_values(['learner', 'contingency'])
 
     fig, ax = plt.subplots(figsize=(8, 6))
-    sns.lineplot(x='contingency', y='posterior_a1', hue='learner',
-                marker='o', data=results_df, ax=ax,
-                palette={'Fast Habit Learner': "#e3b023", 'Slow Habit Learner': "#13487d"})
+    for learner_name, color in zip(learn_type.keys(), ["#e3b023", "#13487d"]):
+        learner_df = summary_df[summary_df['learner'] == learner_name]
+        x = np.arange(len(learner_df))
+        ax.errorbar(
+            x,
+            learner_df['posterior_a1'],
+            yerr=learner_df['posterior_sd'],
+            fmt='-o',
+            color=color,
+            label=learner_name,
+            capsize=3,
+            markersize=4,
+            linewidth=1.5,
+            elinewidth=1.2,
+        )
+
+    ax.set_xticks(np.arange(len(contingency_levels)))
+    ax.set_xticklabels(contingency_levels, rotation=45, ha='right')
+    ax.legend(title='Learner')
     o_phi = learn_type['Fast Habit Learner']['phi']
     o_theta = learn_type['Fast Habit Learner']['theta']
     c_phi = learn_type['Slow Habit Learner']['phi']
