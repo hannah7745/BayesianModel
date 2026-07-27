@@ -219,8 +219,28 @@ def exp_manipulations_lesions(
     data = pd.concat(data, ignore_index=True)
 
     g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
-    g.map_dataframe(sns.barplot, x='system', y='posterior_a1', hue='phase', hue_order=['before', 'after'], palette={'before': "#2267AC", 'after': "#B0103B"},
-        estimator=np.mean, errorbar='sd', capsize=0.08, errcolor='0.25', errwidth=1.2)
+    for ax, training_condition in zip(g.axes.flat, g.col_names):
+        subset = data[data['training_condition'] == training_condition]
+        if training_condition == 'Limited Training':
+            palette = {'before': '#8FB8DA', 'after': "#EB6171"}
+        else:
+            palette = {'before': '#2267AC', 'after': '#B0103B'}
+
+        sns.barplot(
+            data=subset,
+            x='system',
+            y='posterior_a1',
+            hue='phase',
+            hue_order=['before', 'after'],
+            palette=palette,
+            estimator=np.mean,
+            errorbar='sd',
+            capsize=0.08,
+            errcolor='0.25',
+            errwidth=1.2,
+            ax=ax,
+        )
+
     g.add_legend(title='Phase', bbox_to_anchor=(1.02, 1.0), loc='upper left')
     g.set_axis_labels('System', 'Posterior p(a=1)')
     g.set_titles(col_template='{col_name}')

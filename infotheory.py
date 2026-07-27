@@ -38,7 +38,8 @@ def info_theory(
     theta = 0.5, 
     n = 300, 
     forget = None, 
-    eta_vals = None):
+    eta_vals = None,
+    line = False):
 
     if eta_vals is None:
         eta_vals = np.array([[1, 1], [1, 1]], dtype=float)
@@ -80,7 +81,7 @@ def info_theory(
         axes[0].set_title(r'Cost $D_{KL}[p(a|o, s)||p(a|s)]$')
     if not task == "No Task":
         axes[0].axvline(training, color='#808080', linestyle='--', label='training end')
-    if task == "Omission" or task == "Reversal":
+    if (task == "Omission" or task == "Reversal") and line:
         axes[0].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[0].legend(title=None)
 
@@ -95,7 +96,7 @@ def info_theory(
         axes[1].set_title(r'Error $E_{p(a|o, s)}\log p(o|a, s)$')
     if not task == "No Task":
         axes[1].axvline(training, color='#808080', linestyle='--', label='training end')
-    if task == "Omission" or task == "Reversal":
+    if (task == "Omission" or task == "Reversal") and line:
         axes[1].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[1].legend(title=None)
 
@@ -110,7 +111,7 @@ def info_theory(
         axes[2].set_title(r'Surprise $-\log p(o|s)$')
     if not task == "No Task":
         axes[2].axvline(training, color='#808080', linestyle='--', label='training end')
-    if task == "Omission" or task == "Reversal":
+    if (task == "Omission" or task == "Reversal") and line:
         axes[2].axvline(training+100, color="#D08F0D", linestyle='--', label='habitual insensitivity')
     axes[2].legend(title=None)
 

@@ -52,12 +52,12 @@ def main():
     are explained in greater detail there. The files can also be run separately. 
     """
     #simulations_detailed_posterior()
-    simulations_training_durations(task="Devaluation", vf_system=True)
+    #simulations_training_durations(task="Devaluation", vf_system=True)
     #simulations_diff_phi_theta()
 
     #exp_manipulations_reversal(training=50)
     #exp_manipulations_overtraining(task="Omission")
-    #exp_manipulations_lesions(task="Devaluation")
+    exp_manipulations_lesions(task="Omission")
 
     #deg_diff_contincengies()
     #deg_habit_learner(training=60)
@@ -71,7 +71,7 @@ def main():
     #parameter_recovery_plot(RECOVER="phi", task="Devaluation")
     #model_recovery_plot(task="Reversal")
 
-    #info_theory(task="Degradation", training=10, trials=600) 
+    #info_theory(task="Omission", training=200, trials=3000, line=False) 
 
 
 if __name__ == "__main__":
