@@ -218,7 +218,7 @@ def exp_manipulations_lesions(
 
     data = pd.concat(data, ignore_index=True)
 
-    g = sns.FacetGrid(data, col='training_condition', height=5, aspect=0.8)
+    g = sns.FacetGrid(data, col='training_condition', height=4.6, aspect=0.9)
     for ax, training_condition in zip(g.axes.flat, g.col_names):
         subset = data[data['training_condition'] == training_condition]
         if training_condition == 'Limited Training':
@@ -238,13 +238,22 @@ def exp_manipulations_lesions(
             capsize=0.08,
             errcolor='0.25',
             errwidth=1.2,
+            width=0.7,
             ax=ax,
         )
 
     g.add_legend(title='Phase', bbox_to_anchor=(1.02, 1.0), loc='upper left')
     g.set_axis_labels('System', 'Posterior p(a=1)')
     g.set_titles(col_template='{col_name}')
-    plt.suptitle(f'Lesion Simulation — {task}', y=1.02)
+    plt.suptitle(f'Lesion Simulation — {task}', y=1.02, fontsize=14)
+    for ax in g.axes.flat:
+        ax.tick_params(axis='both', labelsize=10)
+        for label in ax.get_xticklabels():
+            label.set_fontsize(10)
+        for label in ax.get_yticklabels():
+            label.set_fontsize(10)
+        ax.set_xlabel(ax.get_xlabel(), fontsize=11)
+        ax.set_ylabel(ax.get_ylabel(), fontsize=11)
     g.fig.subplots_adjust(right=0.80)
     plt.tight_layout()
     filename = f"exp_manipulations_lesions_{task}_phi_{phi}_theta_{theta}_forget_{forget}.png"

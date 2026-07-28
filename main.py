@@ -57,7 +57,7 @@ def main():
 
     #exp_manipulations_reversal(training=50)
     #exp_manipulations_overtraining(task="Omission")
-    exp_manipulations_lesions(task="Omission")
+    exp_manipulations_lesions(task="Degradation")
 
     #deg_diff_contincengies()
     #deg_habit_learner(training=60)
