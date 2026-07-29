@@ -138,8 +138,8 @@ def deg_habit_learner(
 
 
     learn_type = {
-    'Fast Habit Learner': {'phi': 5, 'theta': 0.5}, 
-    'Slow Habit Learner': {'phi': 5, 'theta': 30}
+    'Initially flexible': {'phi': 5, 'theta': 0.5}, 
+    'Initially rigid': {'phi': 5, 'theta': 30}
     }
 
 
@@ -199,13 +199,13 @@ def deg_habit_learner(
     ax.set_xticks(np.arange(len(contingency_levels)))
     ax.set_xticklabels(contingency_levels, rotation=45, ha='right')
     ax.legend(title='Learner')
-    o_phi = learn_type['Fast Habit Learner']['phi']
-    o_theta = learn_type['Fast Habit Learner']['theta']
-    c_phi = learn_type['Slow Habit Learner']['phi']
-    c_theta = learn_type['Slow Habit Learner']['theta']
+    o_phi = learn_type['Initially flexible']['phi']
+    o_theta = learn_type['Initially flexible']['theta']
+    c_phi = learn_type['Initially rigid']['phi']
+    c_theta = learn_type['Initially rigid']['theta']
     info_text = (
-        f"Fast Habit, Low Inertia: Phi={o_phi}, Theta={o_theta}\n" 
-        f"Slow Habit, High Inertia: Phi={c_phi}, Theta={c_theta}\n"
+        f"Initially flexible: Phi={o_phi}, Theta={o_theta}\n" 
+        f"Initially rigid: Phi={c_phi}, Theta={c_theta}\n"
         f"n = {n}\ntraining = {training}\nforget = {forget}"
     )
     ax.text(0.98, 0.02, info_text, transform=ax.transAxes, ha="right", va="bottom", fontsize=9, bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8))
