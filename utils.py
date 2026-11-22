@@ -20,7 +20,7 @@ def task_config(task):
             "dev": False,
             "rev": False,
             "p_oa": np.array([0.0, 0.5]),
-            "p_oa_deg": np.array([0.85, 0.5]),
+            "p_oa_deg": np.array([0.5, 0.5]),
         }
     if task == "Omission":
         return {
@@ -35,8 +35,8 @@ def task_config(task):
             "deg": False,
             "dev": True,
             "rev": False,
-            "p_oa": np.array([0.0, 1]),
-            "p_oa_deg": np.array([0.0, 1]),
+            "p_oa": np.array([0.0, 0.5]),
+            "p_oa_deg": np.array([0.0, 0.5]),
         }
     if task == "Reversal":
         return {

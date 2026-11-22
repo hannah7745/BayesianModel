@@ -25,7 +25,20 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                   p_oa_deg=np.array([.5, .75]),
                   p_oa=np.array([0, .75]),
                   deterministic=True,
-                  forget_window=None):
+                  forget_window=None,
+                  extinction=False,
+                  extinction_trials=0):
+    """Simulate normal trials and, optionally, append a no-outcome extinction phase.
+
+    ``trials`` keeps its existing meaning and excludes the optional extinction
+    extension. During extinction, actions are still selected, ``o`` is ``None``,
+    and parameter updates are frozen.
+    """
+
+    if extinction_trials < 0:
+        raise ValueError("extinction_trials must be non-negative")
+    if extinction and extinction_trials == 0:
+        raise ValueError("extinction_trials must be positive when extinction is enabled")
 
 
     theta_prior = np.full((2, 2), theta_value, dtype=float)
@@ -42,11 +55,14 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
 
     data = []
 
-    for i in range(trials):
+    total_trials = trials + extinction_trials if extinction else trials
+
+    for i in range(total_trials):
 
         s = 0
         o_goal = 1
         r_goal = 1
+        in_extinction = extinction and i >= trials
 
         if history is None:
             theta_mean = theta.get_mean_cpd()
@@ -81,34 +97,37 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
 
         a = np.random.choice([0, 1], p=posterior)
 
-        #a-o relation
-        if a == 1:
-            o = int(np.random.rand() < .5)
-        else: #this is a==0
-            o = 0
-
-        if deterministic:
-            o = a
-
-        #only in degradation:
-        if degradation and i > training:
-            p1 = p_oa_deg[1]  # p_o_given_a1_deg
-            p0 = p_oa_deg[0]  # p_o_given_a0_deg
+        if in_extinction:
+            o = None
         else:
-            p1 = p_oa[1]  # p_o_given_a1
-            p0 = p_oa[0]  # p_o_given_a0
-
-        if degradation:
+            #a-o relation
             if a == 1:
-                o = int(np.random.rand() < p1)
-            else:
-                o = int(np.random.rand() < p0)
-
-        if reversal and i > training:
-            if a == 1:
+                o = int(np.random.rand() < .5)
+            else: #this is a==0
                 o = 0
+
+            if deterministic:
+                o = a
+
+            #only in degradation:
+            if degradation and i > training:
+                p1 = p_oa_deg[1]  # p_o_given_a1_deg
+                p0 = p_oa_deg[0]  # p_o_given_a0_deg
             else:
-                o = 1
+                p1 = p_oa[1]  # p_o_given_a1
+                p0 = p_oa[0]  # p_o_given_a0
+
+            if degradation:
+                if a == 1:
+                    o = int(np.random.rand() < p1)
+                else:
+                    o = int(np.random.rand() < p0)
+
+            if reversal and i > training:
+                if a == 1:
+                    o = 0
+                else:
+                    o = 1
 
         if devaluation and i > training - 1:
             eta.values = np.asarray(eta_table, dtype=float)
@@ -136,13 +155,14 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         surprise = error + cost
 
 
-        if history is None:
-            if vf:
-                theta.values[a, s] += 1
-            if vb:
-                phi.values[o, a, s] += 1
-        else:
-            history.append((s, a, o))
+        if not in_extinction:
+            if history is None:
+                if vf:
+                    theta.values[a, s] += 1
+                if vb:
+                    phi.values[o, a, s] += 1
+            else:
+                history.append((s, a, o))
 
 
         data.append({
