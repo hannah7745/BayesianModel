@@ -22,7 +22,8 @@ from simulations import (
     simulations_diff_phi_theta
 )
 from literature_plots import (
-    lit_plot_devaluation
+    lit_plot_devaluation,
+    lit_plot_devaluation_2
 )
 from infotheory import info_theory
 from recovery import parameter_recovery_plot
@@ -54,7 +55,7 @@ def main():
     See the corresponding files - functions and plots (and their reference) 
     are explained in greater detail there. The files can also be run separately. 
     """
-    #simulations_detailed_posterior(task="Devaluation", forget=None, training=10, trials=360)
+    #simulations_detailed_posterior(task="Devaluation", forget=None, training=20, trials=360)
     #simulations_training_durations(task="Devaluation", vf_system=True)
     #simulations_diff_phi_theta()
 
@@ -76,8 +77,9 @@ def main():
 
     #info_theory(task="Omission", training=200, trials=3000, line=False) 
 
-    lit_plot_devaluation(theta=.5, phi=.5, mod_training=8, ext_training=200, n=100, test=100, forget=None, baseline_window=2, 
-                         deterministic=True)
+    #lit_plot_devaluation(theta=.5, phi=.5, mod_training=30, ext_training=200, n=100, test=100, forget=None, baseline_window=1, deterministic=False) #adapt deterministic!
+    #trade-off between deterministic mapping and mod-training?!
+    lit_plot_devaluation(theta=.5, phi=.5, mod_training=20, ext_training=125, n=100, test=100, forget=None, baseline_window=2, deterministic=False, update_num=0.5) 
 
 
 if __name__ == "__main__":

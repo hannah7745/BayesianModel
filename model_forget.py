@@ -27,11 +27,12 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                   deterministic=True,
                   forget_window=None,
                   extinction=False,
-                  extinction_trials=0):
+                  extinction_trials=0, 
+                  update_num=1):
     """Simulate normal trials and, optionally, append a no-outcome extinction phase.
 
     ``trials`` keeps its existing meaning and excludes the optional extinction
-    extension. During extinction, actions are still selected, ``o`` is ``None``,
+    extension. During extinction, actions are still selected, ``o`` is ``0``,
     and parameter updates are frozen.
     """
 
@@ -63,6 +64,9 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         o_goal = 1
         r_goal = 1
         in_extinction = extinction and i >= trials
+
+        if devaluation and i == training:
+            eta.values = np.asarray(eta_table, dtype=float)
 
         if history is None:
             theta_mean = theta.get_mean_cpd()
@@ -98,7 +102,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         a = np.random.choice([0, 1], p=posterior)
 
         if in_extinction:
-            o = None
+            o = 0
         else:
             #a-o relation
             if a == 1:
@@ -129,10 +133,6 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                 else:
                     o = 1
 
-        if devaluation and i > training - 1:
-            eta.values = np.asarray(eta_table, dtype=float)
-
-
         #-----measure the performance of the model
         posterior_a0 = posterior[0]
         posterior_a1 = posterior[1]
@@ -158,9 +158,9 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         if not in_extinction:
             if history is None:
                 if vf:
-                    theta.values[a, s] += 1
+                    theta.values[a, s] += update_num
                 if vb:
-                    phi.values[o, a, s] += 1
+                    phi.values[o, a, s] += update_num
             else:
                 history.append((s, a, o))
 

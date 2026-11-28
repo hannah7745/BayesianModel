@@ -65,9 +65,12 @@ def simulations_detailed_posterior(
     data = pd.DataFrame()
     for pp in range(200):
         data_i = simulate_forget(degradation=deg, devaluation=dev, reversal=rev, 
-                            eta_table=eta_val, training=training, trials=trials,
+                            eta_table=eta_val, training=training, trials=training,
                             p_oa_deg=cont_deg, p_oa=cont, 
-                            forget_window=forget, deterministic=True)
+                            forget_window=forget, deterministic=True, 
+                            extinction=True, 
+                            extinction_trials=trials
+                            )
         data_i = pd.DataFrame(data_i)
         data_i['pp'] = pp
         data_i['type'] = 'combined'
