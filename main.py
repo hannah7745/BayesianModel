@@ -25,6 +25,10 @@ from literature_plots import (
     lit_plot_devaluation,
     lit_plot_devaluation_2
 )
+from literature_plots_deg import (
+    lit_plot_omission
+)
+
 from infotheory import info_theory
 from recovery import parameter_recovery_plot
 from recovery_model import model_recovery_plot
@@ -79,7 +83,10 @@ def main():
 
     #lit_plot_devaluation(theta=.5, phi=.5, mod_training=30, ext_training=200, n=100, test=100, forget=None, baseline_window=1, deterministic=False) #adapt deterministic!
     #trade-off between deterministic mapping and mod-training?!
-    lit_plot_devaluation(theta=.5, phi=.5, mod_training=20, ext_training=125, n=100, test=100, forget=None, baseline_window=2, deterministic=False, update_num=0.5) 
+    #lit_plot_devaluation(theta=.5, phi=.5, mod_training=20, ext_training=125, n=100, test=100, forget=None, baseline_window=2, deterministic=False, update_num=0.5) 
+
+    lit_plot_omission(theta=.5, phi=.5, mod_training=20, ext_training=100, n=100, test=100, forget=None, baseline_window=2, update_num=1, om_window=40, om_delay=40)
+
 
 
 if __name__ == "__main__":

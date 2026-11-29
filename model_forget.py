@@ -28,18 +28,33 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                   forget_window=None,
                   extinction=False,
                   extinction_trials=0, 
-                  update_num=1):
-    """Simulate normal trials and, optionally, append a no-outcome extinction phase.
+                  update_num=1,
+                  outcome_schedule=None,
+                  outcome_schedule_start=0):
+    """Simulate trials, optionally replaying external outcomes over a trial window.
 
-    ``trials`` keeps its existing meaning and excludes the optional extinction
-    extension. During extinction, actions are still selected, ``o`` is ``0``,
-    and parameter updates are frozen.
+    ``trials`` excludes the optional extinction extension. During extinction,
+    actions are still selected, ``o`` is ``0``, and parameter updates are
+    frozen. A supplied outcome schedule overrides generated outcomes for its
+    contiguous trial window, independent of the selected action.
     """
 
     if extinction_trials < 0:
         raise ValueError("extinction_trials must be non-negative")
     if extinction and extinction_trials == 0:
         raise ValueError("extinction_trials must be positive when extinction is enabled")
+    if not isinstance(outcome_schedule_start, (int, np.integer)):
+        raise ValueError("outcome_schedule_start must be an integer")
+    if outcome_schedule_start < 0:
+        raise ValueError("outcome_schedule_start must be non-negative")
+    if outcome_schedule is not None:
+        outcome_schedule = np.asarray(outcome_schedule)
+        if outcome_schedule.ndim != 1:
+            raise ValueError("outcome_schedule must be one-dimensional")
+        if not np.all(np.isin(outcome_schedule, [0, 1])):
+            raise ValueError("outcome_schedule values must be 0 or 1")
+        if outcome_schedule_start + len(outcome_schedule) > trials:
+            raise ValueError("outcome_schedule extends beyond the simulated trials")
 
 
     theta_prior = np.full((2, 2), theta_value, dtype=float)
@@ -103,6 +118,10 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
 
         if in_extinction:
             o = 0
+        elif (outcome_schedule is not None
+                and outcome_schedule_start <= i
+                < outcome_schedule_start + len(outcome_schedule)):
+            o = outcome_schedule[i - outcome_schedule_start]
         else:
             #a-o relation
             if a == 1:
@@ -144,6 +163,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
         p_o_given_s = (phi_mean[o_goal, :, s] @ prior)
         p_r_given_a = (eta_mean[r_goal, :] @ phi_mean[:, 1, s])
         p_r_given_s = (eta_mean[r_goal, :] @ (phi_mean[:, :, s] @ prior))
+
 
         #Calculate suprise
         cost = entropy(posterior, prior)

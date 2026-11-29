@@ -23,11 +23,229 @@ from model_forget import simulate_forget
 from utils import task_config, task_conditions
 
 
-#implement yoked condition! remember the a-o relation in the original trained set 
-#and then use it in the yoked condition, where no A or B leads to the reward
+#The N-C condition replays the omission group's test outcomes, independently
+#of the N-C agent's own actions.
+def lit_plot_omission(
+        theta = .5,
+        phi = .5,
+        mod_training = 20,
+        ext_training = 120,
+        n = 100,
+        test = 100,
+        forget = None,
+        baseline_window = 2,
+        posterior_window = None,
+        bootstrap_samples = 2000,
+        bootstrap_seed = None,
+        update_num = 1,
+        om_window = 20,
+        om_delay = 0):
+    """Plot relative response rates and posterior trajectories after omission."""
 
-#have a plot with the left side showing the Dezfouli and Balleine 2012 plot, 
-#and the right sight the curve of the posterior after training, so that you can actually see the curves, and maybe also the yoked-group
-def lit_plot_omission():
+    if n < 2:
+        raise ValueError("n must be at least 2 for bootstrap confidence intervals")
+    if test < 1:
+        raise ValueError("test must be at least 1")
+    if baseline_window < 1:
+        raise ValueError("baseline_window must be at least 1")
+    if om_window < 1 or om_window > test:
+        raise ValueError("om_window must be between 1 and test")
+    if om_delay < 0 or om_delay + om_window > test:
+        raise ValueError("om_delay plus om_window must not exceed test")
+    if posterior_window is None:
+        posterior_window = test
+    if posterior_window < 1 or posterior_window > test:
+        raise ValueError("posterior_window must be between 1 and test")
+    if bootstrap_samples < 1:
+        raise ValueError("bootstrap_samples must be at least 1")
 
-    return None
+    training_durations = [("Mod", mod_training), ("Ext", ext_training)]
+    for label, training in training_durations:
+        if training < baseline_window:
+            raise ValueError(
+                f"baseline_window ({baseline_window}) cannot exceed "
+                f"{label} training duration ({training})"
+            )
+
+    p_oa = np.array([0.0, 0.5])
+    p_oa_omission = np.array([0.5, 0.0])
+    summary = {}
+
+    for label, training in training_durations:
+        samples = {
+            condition: {"baseline": [], "test": [], "posterior": []}
+            for condition in ("Om", "N-C")
+        }
+
+        for _ in range(n):
+            # The simulator switches when i > training; training - 1
+            # therefore makes the first omission trial have index training.
+            omission_rows = simulate_forget(
+                degradation=True,
+                training=training - 1,
+                trials=training + test,
+                phi_value=phi,
+                theta_value=theta,
+                p_oa=p_oa,
+                p_oa_deg=p_oa_omission,
+                forget_window=forget,
+                update_num=update_num)
+            yoked_outcomes = [
+                row["o"] for row in omission_rows[training:training + test]
+            ]
+            yoked_rows = simulate_forget(
+                degradation=True,
+                training=training - 1,
+                trials=training + test,
+                phi_value=phi,
+                theta_value=theta,
+                p_oa=p_oa,
+                p_oa_deg=p_oa_omission,
+                forget_window=forget,
+                update_num=update_num,
+                outcome_schedule=yoked_outcomes,
+                outcome_schedule_start=training)
+
+            for condition, rows in (("Om", omission_rows), ("N-C", yoked_rows)):
+                baseline_rows = rows[training - baseline_window:training]
+                test_rows = rows[training:training + test]
+                omission_window_rows = test_rows[om_delay:om_delay + om_window]
+                posterior_rows = test_rows[:posterior_window]
+
+                samples[condition]["baseline"].append(
+                    np.mean([row["a"] for row in baseline_rows]))
+                samples[condition]["test"].append(
+                    np.mean([row["a"] for row in omission_window_rows]))
+                samples[condition]["posterior"].append(
+                    [row["posterior_a1"] for row in posterior_rows])
+
+        for condition in ("Om", "N-C"):
+            summary[(label, condition)] = {
+                "baseline": np.asarray(samples[condition]["baseline"]),
+                "test": np.asarray(samples[condition]["test"]),
+                "posterior": np.asarray(samples[condition]["posterior"]),
+            }
+
+    rng = np.random.default_rng(bootstrap_seed)
+    ratio_notes = []
+    for rates in summary.values():
+        baseline = rates["baseline"]
+        test_rate = rates["test"]
+        baseline_mean = np.mean(baseline)
+        indices = rng.integers(0, n, size=(bootstrap_samples, n))
+        bootstrap_baseline = np.mean(baseline[indices], axis=1)
+        bootstrap_test = np.mean(test_rate[indices], axis=1)
+
+        if baseline_mean == 0:
+            rates["ratio"] = np.nan
+            rates["ratio_ci"] = None
+            ratio_notes.append("A group has a zero pooled baseline; its ratio is undefined")
+            continue
+
+        rates["ratio"] = 100 * np.mean(test_rate) / baseline_mean
+        if np.any(bootstrap_baseline == 0):
+            rates["ratio_ci"] = None
+            ratio_notes.append(
+                "A group has zero-baseline bootstrap samples; its ratio CI is unavailable")
+        else:
+            ratios = 100 * bootstrap_test / bootstrap_baseline
+            rates["ratio_ci"] = np.percentile(ratios, [2.5, 97.5])
+
+    if ratio_notes:
+        warnings.warn(
+            "Some relative rates or confidence intervals are undefined; "
+            "see the plot annotation.",
+            RuntimeWarning)
+
+    fig, (ax_relative, ax_posterior) = plt.subplots(1, 2, figsize=(10, 4.5))
+    x = np.arange(len(training_durations))
+    width = 0.32
+    condition_colors = {"Om": "#808184", "N-C": "white"}
+
+    for offset, condition in zip((-width / 2, width / 2), ("Om", "N-C")):
+        values = [summary[(label, condition)] for label, _ in training_durations]
+        means = [value["ratio"] for value in values]
+        intervals = [value["ratio_ci"] for value in values]
+        valid = [
+            index for index, (mean, interval) in enumerate(zip(means, intervals))
+            if interval is not None and np.isfinite(mean)
+        ]
+        ax_relative.bar(
+            x + offset,
+            means,
+            width,
+            color=condition_colors[condition],
+            edgecolor="#808184",
+            linewidth=1,
+            label=condition)
+        if valid:
+            errors = np.maximum(0, np.array([
+                [means[index] - intervals[index][0] for index in valid],
+                [intervals[index][1] - means[index] for index in valid],
+            ]))
+            ax_relative.errorbar(
+                (x + offset)[valid],
+                [means[index] for index in valid],
+                yerr=errors,
+                fmt="none",
+                ecolor="#404040",
+                capsize=3,
+                linewidth=1)
+
+    ax_relative.set_xticks(x, [label for label, _ in training_durations])
+    ax_relative.set_ylabel("Action 1 rate (% of baseline)")
+    ax_relative.set_title(
+        f"Omission: relative rate, trials {om_delay + 1}-"
+        f"{om_delay + om_window} after manipulation")
+    ax_relative.legend(frameon=False)
+    ax_relative.set_ylim(bottom=0)
+    if ratio_notes:
+        ax_relative.text(
+            0.02, 0.98, "\n".join(sorted(set(ratio_notes))),
+            transform=ax_relative.transAxes,
+            ha="left", va="top", fontsize=7)
+
+    line_colors = {"Mod": "#031b32", "Ext": "#7b1905"}
+    line_styles = {"Om": "-", "N-C": "--"}
+    time = np.arange(1, posterior_window + 1)
+
+    def bootstrap_mean_interval(values):
+        boot_means = []
+        batch_size = 100
+        for start in range(0, bootstrap_samples, batch_size):
+            batch = min(batch_size, bootstrap_samples - start)
+            sample_indices = rng.integers(0, n, size=(batch, n))
+            boot_means.append(np.mean(values[sample_indices], axis=1))
+        boot_means = np.concatenate(boot_means, axis=0)
+        return np.percentile(boot_means, [2.5, 97.5], axis=0)
+
+    for label, _ in training_durations:
+        for condition in ("Om", "N-C"):
+            curves = summary[(label, condition)]["posterior"]
+            mean_curve = np.mean(curves, axis=0)
+            interval = bootstrap_mean_interval(curves)
+            color = line_colors[label]
+            style = line_styles[condition]
+            line_label = f"{label}, {condition}"
+            ax_posterior.plot(
+                time, mean_curve, color=color, linestyle=style, label=line_label)
+            ax_posterior.fill_between(
+                time, interval[0], interval[1], color=color, alpha=0.12)
+
+    ax_posterior.axvline(0, color="#808184", linestyle=":", linewidth=1)
+    ax_posterior.set_xlabel("Trials after omission begins")
+    ax_posterior.set_ylabel("Posterior probability of action 1")
+    ax_posterior.set_title("Posterior adaptation")
+    ax_posterior.set_ylim(0, 1)
+    ax_posterior.legend(frameon=False)
+
+    fig.tight_layout()
+    filename = (
+        f"lit_omission_mod_{mod_training}_ext_{ext_training}_n_{n}_"
+        f"test_{test}_baseline_{baseline_window}_om_delay_{om_delay}_"
+        f"om_window_{om_window}_"
+        f"posterior_{posterior_window}_update_num_{update_num}_forget_{forget}.png"
+    )
+    fig.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+
+    return fig
