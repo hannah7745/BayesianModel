@@ -43,8 +43,8 @@ def task_config(task):
             "deg": False,
             "dev": False,
             "rev": True,
-            "p_oa": np.array([0.0, 1]),
-            "p_oa_deg": np.array([1, 0.0]),
+            "p_oa": np.array([0.2, 0.8]),
+            "p_oa_deg": np.array([0.8, 0.2]),
         }
     return {
         "deg": False,

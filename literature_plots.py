@@ -195,7 +195,7 @@ def lit_plot_devaluation(
                 linewidth=1)
 
     ax_relative.set_xticks(x, ["Mod", "Ext"])
-    ax_relative.set_ylabel("Approx. posterior lever presses (% of baseline)")
+    ax_relative.set_ylabel("Relative rate of action 1 (% of baseline)")
     ax_relative.set_title("Devaluation Approximate Relative Press Rate")
     ax_relative.legend(frameon=False)
     ax_relative.set_ylim(bottom=0)
@@ -382,6 +382,196 @@ def lit_plot_devaluation_2(
 
 
 
+
+
+
 """
-Reversal
+Reversal-learning plots.
 """
+
+
+
+
+
+
+
+def lit_plot_reversal(
+        theta=.5,
+        phi=.5,
+        session_length=5,
+        mod_training=20,
+        ext_training=80,
+        n=100,
+        forget=None,
+        learning_criterion=0.8,
+        reversal_sessions=20):
+    """Plot session-level choice accuracy and trials to criterion for reversal."""
+
+    integer_parameters = {
+        "session_length": session_length,
+        "mod_training": mod_training,
+        "ext_training": ext_training,
+        "n": n,
+        "reversal_sessions": reversal_sessions,
+    }
+    for name, value in integer_parameters.items():
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+                value, (int, np.integer)):
+            raise ValueError(f"{name} must be an integer")
+    if session_length < 1:
+        raise ValueError("session_length must be at least 1")
+    if mod_training < 1 or ext_training < 1:
+        raise ValueError("training durations must be at least 1 trial")
+    if mod_training % session_length or ext_training % session_length:
+        raise ValueError("training durations must be multiples of session_length")
+    if n < 1:
+        raise ValueError("n must be at least 1")
+    if reversal_sessions < 1:
+        raise ValueError("reversal_sessions must be at least 1")
+    if not np.isfinite(learning_criterion) or not 0 <= learning_criterion <= 1:
+        raise ValueError("learning_criterion must be between 0 and 1")
+
+    training_durations = [
+        ("Mod", mod_training, "#031b32"),
+        ("Ext", ext_training, "#7b1905"),
+    ]
+    #{"Mod": "#031b32", "Ext": "#7b1905"}
+    reversal_trials = reversal_sessions * session_length
+    results = {}
+
+    for label, training_trials, color in training_durations:
+        acquisition_sessions = training_trials // session_length
+        acquisition_curves = []
+        reversal_curves = []
+        acquisition_criterion = []
+        reversal_criterion = []
+
+        for _ in range(n):
+            # simulate_forget switches when i > training, so pass the last
+            # acquisition-trial index to make the phase change exact.
+            rows = simulate_forget(
+                reversal=True,
+                trials=training_trials + reversal_trials,
+                training=training_trials - 1,
+                phi_value=phi,
+                theta_value=theta,
+                forget_window=forget)
+            actions = np.asarray([row["a"] for row in rows], dtype=int)
+
+            acquisition_accuracy = np.mean(
+                (actions[:training_trials] == 1).reshape(
+                    acquisition_sessions, session_length),
+                axis=1)
+            reversal_accuracy = np.mean(
+                (actions[training_trials:] == 0).reshape(
+                    reversal_sessions, session_length),
+                axis=1)
+            acquisition_curves.append(acquisition_accuracy * 100)
+            reversal_curves.append(reversal_accuracy * 100)
+
+            acquisition_met = np.flatnonzero(
+                acquisition_accuracy >= learning_criterion)
+            reversal_met = np.flatnonzero(
+                reversal_accuracy >= learning_criterion)
+            acquisition_criterion.append(
+                acquisition_met[0] + 1 if len(acquisition_met) else np.nan)
+            reversal_criterion.append(
+                reversal_met[0] + 1 if len(reversal_met) else np.nan)
+
+        results[label] = {
+            "color": color,
+            "acquisition": np.asarray(acquisition_curves),
+            "reversal": np.asarray(reversal_curves),
+            "acquisition_criterion": np.asarray(acquisition_criterion),
+            "reversal_criterion": np.asarray(reversal_criterion),
+            "acquisition_sessions": acquisition_sessions,
+        }
+
+    fig, (ax_acquisition, ax_reversal, ax_criterion) = plt.subplots(
+        1, 3, figsize=(14, 4), gridspec_kw={"width_ratios": [1, 1, 0.8]})
+
+    for label, _, color in training_durations:
+        result = results[label]
+        for axis, phase, curves in (
+                (ax_acquisition, "acquisition", result["acquisition"]),
+                (ax_reversal, "reversal", result["reversal"])):
+            sessions = np.arange(1, curves.shape[1] + 1)
+            for curve in curves:
+                axis.plot(sessions, curve, color=color, alpha=0.10, linewidth=0.8)
+            axis.plot(
+                sessions,
+                np.mean(curves, axis=0),
+                color=color,
+                linewidth=2,
+                label=f"{label} training")
+            axis.fill_between(
+                sessions,
+                np.percentile(curves, 2.5, axis=0),
+                np.percentile(curves, 97.5, axis=0),
+                color=color,
+                alpha=0.18)
+            axis.set_ylim(0, 100)
+            axis.set_xlabel("Session")
+            axis.set_ylabel("Correct choices (%)")
+            axis.set_title(phase.capitalize())
+            axis.legend(frameon=False)
+
+    criterion_groups = [
+        ("Mod", "acquisition_criterion", 0),
+        ("Ext", "acquisition_criterion", 0),
+        ("Mod", "reversal_criterion", 1),
+        ("Ext", "reversal_criterion", 1),
+    ]
+    jitter_rng = np.random.default_rng(0)
+    max_criterion_trials = max(ext_training, reversal_trials)
+    for label, key, phase_x in criterion_groups:
+        values = results[label][key]
+        reached = np.isfinite(values)
+        x_jitter = jitter_rng.uniform(-0.045, 0.045, size=n)
+        group_offset = -0.12 if label == "Mod" else 0.12
+        x_values = phase_x + group_offset + x_jitter
+        ax_criterion.scatter(
+            x_values[reached],
+            values[reached] * session_length,
+            color=results[label]["color"],
+            alpha=0.55,
+            s=18,
+            label=label)
+
+        max_sessions = (
+            results[label]["acquisition_sessions"]
+            if key == "acquisition_criterion"
+            else reversal_sessions)
+        ax_criterion.scatter(
+            x_values[~reached],
+            np.full(np.count_nonzero(~reached), max_sessions * session_length),
+            marker="x",
+            color=results[label]["color"],
+            alpha=0.8,
+            s=28)
+
+    ax_criterion.set_xticks([0, 1], ["Acquisition", "Reversal"])
+    ax_criterion.set_xlim(-0.45, 1.45)
+    ax_criterion.set_ylim(0, max_criterion_trials + session_length)
+    ax_criterion.set_xlabel("Phase")
+    ax_criterion.set_ylabel("Trials to criterion")
+    ax_criterion.set_title(f"Criterion: {learning_criterion:.0%} correct")
+    ax_criterion.grid(axis="y", alpha=0.2)
+    ax_criterion.text(
+        0.02, -0.22, "x = criterion not reached within phase",
+        transform=ax_criterion.transAxes, fontsize=8)
+    handles, labels = ax_criterion.get_legend_handles_labels()
+    if handles:
+        unique_handles = dict(zip(labels, handles))
+        ax_criterion.legend(unique_handles.values(), unique_handles.keys(),
+                            frameon=False, title="Training")
+
+    fig.tight_layout()
+    filename = (
+        f"lit_reversal_mod_{mod_training}_ext_{ext_training}_"
+        f"session_{session_length}_reversal_sessions_{reversal_sessions}_"
+        f"n_{n}_criterion_{learning_criterion}_forget_{forget}.png"
+    )
+    fig.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+
+    return fig

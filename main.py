@@ -23,10 +23,12 @@ from simulations import (
 )
 from literature_plots import (
     lit_plot_devaluation,
-    lit_plot_devaluation_2
+    lit_plot_devaluation_2, 
+    lit_plot_reversal
 )
 from literature_plots_deg import (
-    lit_plot_omission
+    lit_plot_omission, 
+    lit_plot_degradation
 )
 
 from infotheory import info_theory
@@ -81,13 +83,15 @@ def main():
 
     #info_theory(task="Omission", training=200, trials=3000, line=False) 
 
-    #lit_plot_devaluation(theta=.5, phi=.5, mod_training=30, ext_training=200, n=100, test=100, forget=None, baseline_window=1, deterministic=False) #adapt deterministic!
-    #trade-off between deterministic mapping and mod-training?!
-    #lit_plot_devaluation(theta=.5, phi=.5, mod_training=20, ext_training=125, n=100, test=100, forget=None, baseline_window=2, deterministic=False, update_num=0.5) 
 
-    lit_plot_omission(theta=.5, phi=.5, mod_training=20, ext_training=100, n=100, test=100, forget=None, baseline_window=2, update_num=1, om_window=40, om_delay=40)
+    #lit_plot_devaluation(theta=.5, phi=.5, mod_training=20, ext_training=125, n=100, test=100, forget=None, baseline_window=2, deterministic=False, update_num=0.25) 
 
+    #lit_plot_omission(theta=.5, phi=.5, mod_training=50, ext_training=200, n=100, test=300, forget=None, baseline_window=4, update_num=0.25, om_window=40, om_delay=140)
 
+    #lit_plot_degradation(theta=.5, phi=.5, training=8, n=200, phase_trials=100, forget=None, training_window=20, phase_window=20, update_num=1, degradation_test=1)
+
+    #error bars here show run to run spread, not ci over mean
+    lit_plot_reversal(theta=.5, phi=.5, session_length=5, mod_training=20, ext_training=80, n=100, forget=None, learning_criterion=0.8, reversal_sessions=50)
 
 if __name__ == "__main__":
     main()

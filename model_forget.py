@@ -30,13 +30,16 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
                   extinction_trials=0, 
                   update_num=1,
                   outcome_schedule=None,
-                  outcome_schedule_start=0):
+                  outcome_schedule_start=0,
+                  phase_schedule=None):
     """Simulate trials, optionally replaying external outcomes over a trial window.
 
     ``trials`` excludes the optional extinction extension. During extinction,
     actions are still selected, ``o`` is ``0``, and parameter updates are
     frozen. A supplied outcome schedule overrides generated outcomes for its
-    contiguous trial window, independent of the selected action.
+    contiguous trial window, independent of the selected action. A supplied
+    phase schedule selects the contingency for each trial and must cover
+    exactly ``trials`` trials.
     """
 
     if extinction_trials < 0:
@@ -55,6 +58,30 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             raise ValueError("outcome_schedule values must be 0 or 1")
         if outcome_schedule_start + len(outcome_schedule) > trials:
             raise ValueError("outcome_schedule extends beyond the simulated trials")
+
+    phase_names = None
+    if phase_schedule is not None:
+        if not degradation:
+            raise ValueError("phase_schedule requires degradation=True")
+        if not isinstance(phase_schedule, (list, tuple)) or not phase_schedule:
+            raise ValueError("phase_schedule must be a non-empty sequence of phases")
+        phase_names = []
+        for phase in phase_schedule:
+            if not isinstance(phase, (list, tuple)) or len(phase) != 2:
+                raise ValueError("each phase must be a (name, duration) pair")
+            phase_name, duration = phase
+            if (not isinstance(phase_name, str)
+                    or phase_name not in {"training", "reacquisition", "degradation"}):
+                raise ValueError(
+                    "phase names must be 'training', 'reacquisition', or 'degradation'"
+                )
+            if (isinstance(duration, (bool, np.bool_))
+                    or not isinstance(duration, (int, np.integer))
+                    or duration < 1):
+                raise ValueError("phase durations must be positive integers")
+            phase_names.extend([phase_name] * duration)
+        if len(phase_names) != trials:
+            raise ValueError("phase durations must sum to trials")
 
 
     theta_prior = np.full((2, 2), theta_value, dtype=float)
@@ -132,8 +159,14 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             if deterministic:
                 o = a
 
-            #only in degradation:
-            if degradation and i > training:
+            # Use explicit phases when supplied; otherwise preserve the
+            # original one-way degradation switch.
+            in_degradation = (
+                phase_names[i] == "degradation"
+                if phase_names is not None
+                else i > training
+            )
+            if degradation and in_degradation:
                 p1 = p_oa_deg[1]  # p_o_given_a1_deg
                 p0 = p_oa_deg[0]  # p_o_given_a0_deg
             else:

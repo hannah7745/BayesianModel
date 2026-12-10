@@ -193,9 +193,9 @@ def lit_plot_omission(
                 linewidth=1)
 
     ax_relative.set_xticks(x, [label for label, _ in training_durations])
-    ax_relative.set_ylabel("Action 1 rate (% of baseline)")
+    ax_relative.set_ylabel("Relative rate of action 1 (% of baseline)") #"Relative rate of action 1 (% of baseline)"
     ax_relative.set_title(
-        f"Omission: relative rate, trials {om_delay + 1}-"
+        f"Omission: relative rate, trials {om_delay}-"
         f"{om_delay + om_window} after manipulation")
     ax_relative.legend(frameon=False)
     ax_relative.set_ylim(bottom=0)
@@ -245,6 +245,123 @@ def lit_plot_omission(
         f"test_{test}_baseline_{baseline_window}_om_delay_{om_delay}_"
         f"om_window_{om_window}_"
         f"posterior_{posterior_window}_update_num_{update_num}_forget_{forget}.png"
+    )
+    fig.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
+
+    return fig
+
+
+
+
+"""
+
+Plot for degradation and reacquisition
+
+"""
+
+
+
+
+def lit_plot_degradation(
+        theta=.5,
+        phi=.5,
+        training=100,
+        n=200,
+        phase_trials=100,
+        degradation_tests=2,
+        forget=None,
+        training_window=2,
+        phase_window=20,
+        update_num=1):
+    """Plot action-1 rates across training, degradation, and reacquisition."""
+
+    positive_integers = {
+        "training": training,
+        "n": n,
+        "phase_trials": phase_trials,
+        "degradation_tests": degradation_tests,
+        "training_window": training_window,
+        "phase_window": phase_window,
+    }
+    for name, value in positive_integers.items():
+        if (isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, np.integer))
+                or value < 1):
+            raise ValueError(f"{name} must be a positive integer")
+
+    config = task_config("Degradation")
+    phases = [("training", training)]
+    for test_index in range(degradation_tests):
+        phases.append(("degradation", phase_trials))
+        if test_index < degradation_tests - 1:
+            phases.append(("reacquisition", phase_trials))
+
+    total_trials = sum(duration for _, duration in phases)
+    session_counts = [
+        (duration + (training_window if phase_name == "training" else phase_window) - 1)
+        // (training_window if phase_name == "training" else phase_window)
+        for phase_name, duration in phases
+    ]
+    total_sessions = sum(session_counts)
+    session_rates = np.empty((n, total_sessions), dtype=float)
+
+    for run in range(n):
+        rows = simulate_forget(
+            degradation=True,
+            trials=total_trials,
+            training=training,
+            phi_value=phi,
+            theta_value=theta,
+            p_oa=config["p_oa"],
+            p_oa_deg=config["p_oa_deg"],
+            forget_window=forget,
+            update_num=update_num,
+            phase_schedule=phases)
+        actions = np.fromiter((row["a"] for row in rows), dtype=float, count=total_trials)
+
+        session_index = 0
+        trial_start = 0
+        for phase_name, duration in phases:
+            window = training_window if phase_name == "training" else phase_window
+            for start in range(trial_start, trial_start + duration, window):
+                end = min(start + window, trial_start + duration)
+                session_rates[run, session_index] = np.mean(actions[start:end])
+                session_index += 1
+            trial_start += duration
+
+    mean_rates = np.mean(session_rates, axis=0)
+    x = np.arange(1, total_sessions + 1)
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.plot(x, mean_rates, marker="o", markersize=3, color="#031b32")
+
+    phase_centers = []
+    phase_labels = []
+    session_boundary = 0
+    for index, ((phase_name, duration), count) in enumerate(zip(phases, session_counts)):
+        phase_centers.append(session_boundary + (count + 1) / 2)
+        phase_labels.append(f"{phase_name.title()}\n({duration} trials)")
+        session_boundary += count
+        if index < len(phases) - 1:
+            ax.axvline(session_boundary + .5, color="#808184", linewidth=1)
+
+    ax.set_xticks(phase_centers, phase_labels)
+    ax.set_xlim(.5, total_sessions + .5)
+    ax.set_ylim(-.03, 1.03)
+    ax.set_xlabel(
+        f"Sessions ({training_window}-trial training, "
+        f"{phase_window}-trial later windows)"
+    )
+    ax.set_ylabel("Action 1 rate")
+    ax.set_title(
+        f"Contingency degradation and reacquisition "
+        f"(n={n}, \u03c6={phi}, \u03b8={theta})"
+    )
+    fig.tight_layout()
+
+    filename = (
+        f"lit_degradation_training_{training}_phase_{phase_trials}_"
+        f"tests_{degradation_tests}_n_{n}_training_window_{training_window}_"
+        f"phase_window_{phase_window}_update_num_{update_num}_forget_{forget}.png"
     )
     fig.savefig(FIGURES_DIR / filename, dpi=300, bbox_inches="tight")
 
