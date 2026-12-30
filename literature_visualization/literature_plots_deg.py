@@ -157,7 +157,7 @@ def lit_plot_omission(
             "see the plot annotation.",
             RuntimeWarning)
 
-    fig, (ax_relative, ax_posterior) = plt.subplots(1, 2, figsize=(10, 4.5))
+    fig, (ax_relative, ax_posterior) = plt.subplots(1, 2, figsize=(8.5, 3.6))
     x = np.arange(len(training_durations))
     width = 0.32
     condition_colors = {"Om": "#808184", "N-C": "white"}
@@ -196,6 +196,10 @@ def lit_plot_omission(
     ax_relative.set_ylabel("Relative rate of action 1 (% of baseline)") #"Relative rate of action 1 (% of baseline)"
     ax_relative.set_title(
         f"Omission Approximate Relative Press Rate")
+    ax_relative.text(
+        -0.08, 1.05, "c",
+        transform=ax_relative.transAxes,
+        ha="left", va="bottom", fontweight="bold")
     ax_relative.legend(frameon=False)
     ax_relative.set_ylim(bottom=0)
     if ratio_notes:
@@ -234,7 +238,11 @@ def lit_plot_omission(
     ax_posterior.axvline(0, color="#808184", linestyle=":", linewidth=1)
     ax_posterior.set_xlabel("Trials after omission begins")
     ax_posterior.set_ylabel("Posterior probability of action 1")
-    ax_posterior.set_title("Posterior adaptation")
+    ax_posterior.set_title("Posterior Adaptation")
+    ax_posterior.text(
+        -0.08, 1.05, "d",
+        transform=ax_posterior.transAxes,
+        ha="left", va="bottom", fontweight="bold")
     ax_posterior.set_ylim(0, 1)
     ax_posterior.legend(frameon=False)
 

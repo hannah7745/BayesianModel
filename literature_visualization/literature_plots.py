@@ -197,6 +197,10 @@ def lit_plot_devaluation(
     ax_relative.set_xticks(x, ["Mod", "Ext"])
     ax_relative.set_ylabel("Relative rate of action 1 (% of baseline)")
     ax_relative.set_title("Devaluation Approximate Relative Press Rate")
+    ax_relative.text(
+        -0.08, 1.05, "a",
+        transform=ax_relative.transAxes,
+        ha="left", va="bottom", fontweight="bold")
     ax_relative.legend(frameon=False)
     ax_relative.set_ylim(bottom=0)
     if ratio_notes:
@@ -251,7 +255,11 @@ def lit_plot_devaluation(
     ]
     ax_posterior.set_xticks(posterior_x, posterior_labels)
     ax_posterior.set_ylabel("Posterior probability of action 1")
-    ax_posterior.set_title(f"Posterior: before vs after manipulation")
+    ax_posterior.set_title(f"Posterior: Before vs After Manipulation")
+    ax_posterior.text(
+        -0.08, 1.05, "b",
+        transform=ax_posterior.transAxes,
+        ha="left", va="bottom", fontweight="bold")
     ax_posterior.set_ylim(0, 1.2)
     ax_posterior.legend(frameon=False, title="Phase")
 
