@@ -19,8 +19,8 @@ from model import Dirichlet
 
 def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reversal=False,
                   trials=300, training=100,
-                  phi_value=.5,
-                  theta_value=.5,
+                  phi_value=1,
+                  theta_value=1,
                   eta_table=np.array([[1, 1], [1, 1]], dtype=float),
                   p_oa_deg=np.array([.5, .75]),
                   p_oa=np.array([0, .75]),
@@ -41,23 +41,6 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
     phase schedule selects the contingency for each trial and must cover
     exactly ``trials`` trials.
     """
-
-    if extinction_trials < 0:
-        raise ValueError("extinction_trials must be non-negative")
-    if extinction and extinction_trials == 0:
-        raise ValueError("extinction_trials must be positive when extinction is enabled")
-    if not isinstance(outcome_schedule_start, (int, np.integer)):
-        raise ValueError("outcome_schedule_start must be an integer")
-    if outcome_schedule_start < 0:
-        raise ValueError("outcome_schedule_start must be non-negative")
-    if outcome_schedule is not None:
-        outcome_schedule = np.asarray(outcome_schedule)
-        if outcome_schedule.ndim != 1:
-            raise ValueError("outcome_schedule must be one-dimensional")
-        if not np.all(np.isin(outcome_schedule, [0, 1])):
-            raise ValueError("outcome_schedule values must be 0 or 1")
-        if outcome_schedule_start + len(outcome_schedule) > trials:
-            raise ValueError("outcome_schedule extends beyond the simulated trials")
 
     phase_names = None
     if phase_schedule is not None:
@@ -159,7 +142,7 @@ def simulate_forget(vf=True, vb=True, degradation=False, devaluation=False, reve
             if deterministic:
                 o = a
 
-            # Use explicit phases when supplied; otherwise preserve the
+            # explicit phases when supplied; otherwise preserve the
             # original one-way degradation switch.
             in_degradation = (
                 phase_names[i] == "degradation"

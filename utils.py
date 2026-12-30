@@ -40,9 +40,9 @@ def task_config(task):
         }
     if task == "Reversal":
         return {
-            "deg": False,
+            "deg": True,
             "dev": False,
-            "rev": True,
+            "rev": False,
             "p_oa": np.array([0.2, 0.8]),
             "p_oa_deg": np.array([0.8, 0.2]),
         }

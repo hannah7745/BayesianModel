@@ -170,8 +170,8 @@ def exp_manipulations_lesions(
         task = "Degradation", #either "Degradation", "Omission", "Reversal" or "Devaluation"
         trials = 450,
         n = 250,
-        phi = 0.5,
-        theta = 0.5,
+        phi = 1,
+        theta = 1,
         forget = None):
 
 
@@ -181,9 +181,9 @@ def exp_manipulations_lesions(
     ]
 
     systems = [
-        ('vf/lesion GD', dict(vf=True, vb=False)),
-        ('combined/no lesion', dict(vf=True, vb=True)),
-        ('vb/lesion H', dict(vf=False, vb=True)),
+        ('Lesion Goal-Directed', dict(vf=True, vb=False)),
+        ('Combined/No Lesion', dict(vf=True, vb=True)),
+        ('Lesion Habitual', dict(vf=False, vb=True)),
     ]
 
     conditions = task_conditions(task)
@@ -193,8 +193,7 @@ def exp_manipulations_lesions(
     dev_val = flags['devaluation']
     rev_val = flags['reversal']
 
-    if task == "Degradation":  cont_deg, cont = np.array([0.85, 0.5]), np.array([0.0, 0.5])
-    else: cont_deg, cont = np.array([0.5, 0.0]), np.array([0.0, 0.5])
+    cont_deg, cont = np.array([0.5, 0]), np.array([0, 0.5])
 
     data = []
     for training_label, training in training_conditions:
@@ -204,7 +203,7 @@ def exp_manipulations_lesions(
                                     trials=trials, phi_value=phi, theta_value=theta, vf=kwargs['vf'], vb=kwargs['vb'], 
                                     p_oa_deg=cont_deg, p_oa=cont,
                                     forget_window=forget, 
-                                    deterministic=False)
+                                    deterministic=True)
                 df = pd.DataFrame(sim)
                 df['pp'] = pp
                 df['system'] = label
@@ -218,13 +217,13 @@ def exp_manipulations_lesions(
 
     data = pd.concat(data, ignore_index=True)
 
-    g = sns.FacetGrid(data, col='training_condition', height=4.6, aspect=0.9)
+    g = sns.FacetGrid(data, col='training_condition', height=3.6, aspect=0.9)
     for ax, training_condition in zip(g.axes.flat, g.col_names):
         subset = data[data['training_condition'] == training_condition]
         if training_condition == 'Limited Training':
-            palette = {'before': '#8FB8DA', 'after': "#EB6171"}
+            palette = {'before': "#1283F4", 'after': "#882F2F"}
         else:
-            palette = {'before': '#2267AC', 'after': '#B0103B'}
+            palette = {'before': "#06305B", 'after': "#5B0404"}
 
         sns.barplot(
             data=subset,
@@ -238,7 +237,7 @@ def exp_manipulations_lesions(
             capsize=0.08,
             errcolor='0.25',
             errwidth=1.2,
-            width=0.7,
+            width=0.55,
             ax=ax,
         )
 

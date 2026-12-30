@@ -195,8 +195,7 @@ def lit_plot_omission(
     ax_relative.set_xticks(x, [label for label, _ in training_durations])
     ax_relative.set_ylabel("Relative rate of action 1 (% of baseline)") #"Relative rate of action 1 (% of baseline)"
     ax_relative.set_title(
-        f"Omission: relative rate, trials {om_delay}-"
-        f"{om_delay + om_window} after manipulation")
+        f"Omission Approximate Relative Press Rate")
     ax_relative.legend(frameon=False)
     ax_relative.set_ylim(bottom=0)
     if ratio_notes:
@@ -205,7 +204,7 @@ def lit_plot_omission(
             transform=ax_relative.transAxes,
             ha="left", va="top", fontsize=7)
 
-    line_colors = {"Mod": "#031b32", "Ext": "#7b1905"}
+    line_colors = {"Mod": "#2b7bc6", "Ext": "#031b32"}
     line_styles = {"Om": "-", "N-C": "--"}
     time = np.arange(1, posterior_window + 1)
 

@@ -159,9 +159,9 @@ def lit_plot_devaluation(
             "see the plot annotation. The posterior panel is still available.",
             RuntimeWarning)
 
-    fig, (ax_relative, ax_posterior) = plt.subplots(1, 2, figsize=(9, 4))
+    fig, (ax_relative, ax_posterior) = plt.subplots(1, 2, figsize=(8.5, 3.6))
     x = np.arange(len(training_durations))
-    width = 0.32
+    width = 0.26
     colors = {"Dev": "#808184", "Non": "white"}
 
     for offset, condition in zip((-width / 2, width / 2), ("Dev", "Non")):
@@ -211,8 +211,11 @@ def lit_plot_devaluation(
         for condition, _ in conditions
     ]
     posterior_x = np.arange(len(posterior_groups))
-    posterior_width = 0.34
-    phase_colors = {"Before": "white", "After": "#808184"}
+    posterior_width = 0.34 #change here for bar-widths
+    phase_colors = {
+        "Before": {"Mod": "#94AEFA", "Ext": "#2B5DF4"},
+        "After": {"Mod": "#6878A0", "Ext": "#021758"},
+    }
 
     for offset, phase, key_suffix in (
             (-posterior_width / 2, "Before", "posterior_baseline"),
@@ -231,7 +234,10 @@ def lit_plot_devaluation(
             posterior_x + offset,
             means,
             posterior_width,
-            color=phase_colors[phase],
+            color=[
+                phase_colors[phase]["Mod" if training == mod_training else "Ext"]
+                for training, _ in posterior_groups
+            ],
             edgecolor="#808184",
             linewidth=1,
             label=phase)
@@ -245,9 +251,9 @@ def lit_plot_devaluation(
     ]
     ax_posterior.set_xticks(posterior_x, posterior_labels)
     ax_posterior.set_ylabel("Posterior probability of action 1")
-    ax_posterior.set_title(f"Posterior: before vs first {posterior_window} test trials")
+    ax_posterior.set_title(f"Posterior: before vs after manipulation")
     ax_posterior.set_ylim(0, 1.2)
-    ax_posterior.legend(frameon=False)
+    ax_posterior.legend(frameon=False, title="Phase")
 
     fig.tight_layout()
 
@@ -509,7 +515,7 @@ def lit_plot_reversal(
                 np.percentile(curves, 2.5, axis=0),
                 np.percentile(curves, 97.5, axis=0),
                 color=color,
-                alpha=0.18)
+                alpha=0.08)
             axis.set_ylim(0, 100)
             axis.set_xlabel("Session")
             axis.set_ylabel("Correct choices (%)")
